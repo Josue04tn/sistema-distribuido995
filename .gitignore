@@ -24,3 +24,10 @@ credentials.json
 backups/
 **/backups/
 
+# Clave privada de MongoDB
+mongodb-config/keyfile
+
+# Respaldos locales
+backup-config/
+backup-mongodb/
+respaldo-galera/

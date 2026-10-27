@@ -183,8 +183,8 @@ services:
   app1:
     build: ./application
     environment: &application-environment
-      DB_HOST: galera1
-      DB_PORT: 3306
+      DB_HOST: proxysql
+      DB_PORT: 6033
       DB_NAME: ${CATALOG_DB_NAME:?Set CATALOG_DB_NAME in .env}
       DB_USER: ${CATALOG_DB_USER:?Set CATALOG_DB_USER in .env}
       DB_PASSWORD: ${CATALOG_DB_PASSWORD:?Set CATALOG_DB_PASSWORD in .env}
@@ -200,6 +200,12 @@ services:
     depends_on:
       catalog-init:
         condition: service_completed_successfully
+      redis-sentinel1:
+        condition: service_healthy
+      redis-sentinel2:
+        condition: service_healthy
+      redis-sentinel3:
+        condition: service_healthy
     networks:
       - application
       - database
@@ -213,6 +219,12 @@ services:
     depends_on:
       catalog-init:
         condition: service_completed_successfully
+      redis-sentinel1:
+        condition: service_healthy
+      redis-sentinel2:
+        condition: service_healthy
+      redis-sentinel3:
+        condition: service_healthy
     networks:
       - application
       - database
@@ -226,6 +238,12 @@ services:
     depends_on:
       catalog-init:
         condition: service_completed_successfully
+      redis-sentinel1:
+        condition: service_healthy
+      redis-sentinel2:
+        condition: service_healthy
+      redis-sentinel3:
+        condition: service_healthy
     networks:
       - application
       - database
@@ -249,11 +267,14 @@ services:
 
   mongodb:
     image: mongo:8
+    command: ["mongod", "--config", "/etc/mongod.conf"]
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:?Set MONGO_ROOT_USERNAME in .env}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Set MONGO_ROOT_PASSWORD in .env}
     volumes:
+      - ./mongodb-config/mongod.conf:/etc/mongod.conf:ro
       - mongodb-data:/data/db
+      - tarea995-mongodb-key:/etc/mongodb-key:ro
     healthcheck:
       test:
         [
@@ -266,7 +287,25 @@ services:
       start_period: 30s
     networks:
       - database
+  mongodb2:
+    image: mongo:8
+    command: ["mongod", "--config", "/etc/mongod.conf"]
+    volumes:
+      - ./mongodb-config/mongod.conf:/etc/mongod.conf:ro
+      - mongodb2-data:/data/db
+      - tarea995-mongodb-key:/etc/mongodb-key:ro
+    networks:
+      - database
 
+  mongodb3:
+    image: mongo:8
+    command: ["mongod", "--config", "/etc/mongod.conf"]
+    volumes:
+      - ./mongodb-config/mongod.conf:/etc/mongod.conf:ro
+      - mongodb3-data:/data/db
+      - tarea995-mongodb-key:/etc/mongodb-key:ro
+    networks:
+      - database
   redis:
     image: redis:7-alpine
     healthcheck:
@@ -276,6 +315,102 @@ services:
       retries: 5
     networks:
       - database
+
+  redis2:
+    image: redis:7-alpine
+    command: ["redis-server", "--replicaof", "redis", "6379"]
+    depends_on:
+      - redis
+    networks:
+      - database
+    restart: unless-stopped
+
+  redis3:
+    image: redis:7-alpine
+    command: ["redis-server", "--replicaof", "redis", "6379"]
+    depends_on:
+      - redis
+    networks:
+      - database
+    restart: unless-stopped
+    
+  redis-sentinel1:
+    image: redis:7-alpine
+    command: ["redis-server", "/etc/redis/sentinel.conf", "--sentinel"]
+    volumes:
+          - tarea995-sentinel1:/etc/redis
+    depends_on:
+      - redis
+      - redis2
+      - redis3
+    networks:
+      - database
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "-p", "26379", "PING"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  redis-sentinel2:
+    image: redis:7-alpine
+    command: ["redis-server", "/etc/redis/sentinel.conf", "--sentinel"]
+    volumes:
+        - tarea995-sentinel2:/etc/redis
+    depends_on:
+      - redis
+      - redis2
+      - redis3
+    networks:
+      - database
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "-p", "26379", "PING"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+  redis-sentinel3:
+    image: redis:7-alpine
+    command: ["redis-server", "/etc/redis/sentinel.conf", "--sentinel"]
+    volumes:
+        - tarea995-sentinel3:/etc/redis
+    depends_on:
+      - redis
+      - redis2
+      - redis3
+    networks:
+      - database
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "-p", "26379", "PING"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+  proxysql:
+    image: proxysql/proxysql:3.0.2
+    volumes:
+      - ./proxysql-config/proxysql.cnf:/etc/proxysql.cnf:ro
+      - proxysql-data:/var/lib/proxysql
+    networks:
+      - database
+    restart: unless-stopped
+    depends_on:
+      galera1:
+        condition: service_healthy
+      galera2:
+        condition: service_healthy
+      galera3:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/6033'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
 
   galera1:
     image: bitnamilegacy/mariadb-galera:11.4.7-debian-12-r3
@@ -382,11 +517,22 @@ services:
       - database
 
 volumes:
+  proxysql-data:
   galera1-data:
   galera2-data:
   galera3-data:
   mongodb-data:
-
+  mongodb2-data:
+  mongodb3-data:
+  tarea995-mongodb-key:
+    external: true
+    name: tarea995-mongodb-key
+  tarea995-sentinel1:
+    external: true
+  tarea995-sentinel2:
+    external: true
+  tarea995-sentinel3:
+    external: true
 networks:
   edge:
     ipam:

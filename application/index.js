@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { MongoClient } from "mongodb";
 import mysql from "mysql2/promise";
-import { createClient } from "redis";
+import { createSentinel } from "redis";
 
 const required = (name) => {
   const value = process.env[name];
@@ -17,27 +17,41 @@ const pool = mysql.createPool({
   database: required("DB_NAME"),
   user: required("DB_USER"),
   password: required("DB_PASSWORD"),
+
   waitForConnections: true,
   connectionLimit: 10,
+  queueLimit: 50,
 });
 
+const mongoHosts = [
+  "mongodb:27017",
+  "mongodb2:27017",
+  "mongodb3:27017"
+].join(",");
+
 const mongo = new MongoClient(
-  `mongodb://${required("MONGO_HOST")}:${Number(process.env.MONGO_PORT || 27017)}/${encodeURIComponent(required("MONGO_DB"))}`,
+  `mongodb://${mongoHosts}/${encodeURIComponent(required("MONGO_DB"))}`,
   {
     auth: {
       username: required("MONGO_USER"),
       password: required("MONGO_PASSWORD"),
     },
     authSource: "admin",
-  },
+    replicaSet: "rs0",
+  }
 );
-const redis = createClient({
-  socket: {
-    host: required("REDIS_HOST"),
-    port: Number(process.env.REDIS_PORT || 6379),
-  },
+const redis = createSentinel({
+  name: "mymaster",
+  sentinelRootNodes: [
+    { host: "redis-sentinel1", port: 26379 },
+    { host: "redis-sentinel2", port: 26379 },
+    { host: "redis-sentinel3", port: 26379 },
+  ],
 });
-redis.on("error", (error) => console.error("Redis client error:", error));
+
+redis.on("error", (error) => {
+  console.error("Redis Sentinel error:", error);
+});
 
 class HttpError extends Error {
   constructor(statusCode, message, trace) {

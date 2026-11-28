@@ -188,13 +188,23 @@ services:
       DB_NAME: ${CATALOG_DB_NAME:?Set CATALOG_DB_NAME in .env}
       DB_USER: ${CATALOG_DB_USER:?Set CATALOG_DB_USER in .env}
       DB_PASSWORD: ${CATALOG_DB_PASSWORD:?Set CATALOG_DB_PASSWORD in .env}
+
       MONGO_HOST: mongodb
       MONGO_PORT: 27017
       MONGO_DB: ${MONGO_DB_NAME:?Set MONGO_DB_NAME in .env}
       MONGO_USER: ${MONGO_ROOT_USERNAME:?Set MONGO_ROOT_USERNAME in .env}
       MONGO_PASSWORD: ${MONGO_ROOT_PASSWORD:?Set MONGO_ROOT_PASSWORD in .env}
+
+      MONGO_HOSTS: ${MONGO_HOSTS:-mongodb:27017,mongodb2:27017,mongodb3:27017}
+      MONGO_REPLICA_SET: ${MONGO_REPLICA_SET:-rs0}
+      MONGO_AUTH_SOURCE: ${MONGO_AUTH_SOURCE:-admin}
+
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      REDIS_MASTER_NAME: ${REDIS_MASTER_NAME:-mymaster}
+      REDIS_SENTINELS: ${REDIS_SENTINELS:-redis-sentinel1:26379,redis-sentinel2:26379,redis-sentinel3:26379}
+
+      PORT: ${PORT:-8080}
       APPLICATION_NODE: app1
     restart: unless-stopped
     depends_on:

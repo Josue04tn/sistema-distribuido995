@@ -24,7 +24,7 @@ longhorn_replicas        = 3
 longhorn_ui_enabled      = true
 longhorn_reclaim_policy  = "Retain"
 
-git_repository_url = "https://github.com/Jesus16218/sistemasdistribuidos.git"
+git_repository_url = "https://github.com/Josue04tn/sistema-distribuido995.git"
 git_branch         = "release"
 
 # Flux Git auth is supplied outside Terraform: ssh-agent or a git credential helper.

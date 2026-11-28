@@ -121,7 +121,7 @@ variable "longhorn_reclaim_policy" {
 
 variable "git_repository_url" {
   type        = string
-  default     = "https://github.com/Jesus16218/sistemasdistribuidos.git"
+  default     = "https://github.com/Josue04tn/sistema-distribuido995.git"
   description = "Repository that Flux writes to and reconciles."
 }
 

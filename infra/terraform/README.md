@@ -32,7 +32,7 @@ infra/terraform/
   group and prepares the image cache; it does not create VMs).
 - `kubectl`, `helm` and `ssh` on the machine that runs Terraform.
 - Git credentials able to push to
-  `https://github.com/Jesus16218/sistemasdistribuidos.git`, supplied through
+  `https://github.com/Josue04tn/sistema-distribuido995.git`, supplied through
   `ssh-agent` or a git credential helper. No long-lived credentials are stored
   in this repository or passed to the Flux provider.
 - For remote state: an S3-compatible bucket and a DynamoDB-compatible table

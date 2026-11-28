@@ -1,6 +1,6 @@
 variable "repository_url" {
   type        = string
-  default     = "https://github.com/Jesus16218/sistemasdistribuidos.git"
+  default     = "https://github.com/Josue04tn/sistema-distribuido995.git"
   description = "Repository reported by the module outputs. Provider auth is configured in the root module."
 }
 

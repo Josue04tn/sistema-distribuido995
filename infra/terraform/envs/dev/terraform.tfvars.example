@@ -26,7 +26,7 @@ kubeconfig_path = "kubeconfig-dev"
 longhorn_replicas    = 1
 longhorn_ui_enabled  = false
 
-git_repository_url = "https://github.com/Jesus16218/sistemasdistribuidos.git"
+git_repository_url = "https://github.com/Josue04tn/sistema-distribuido995.git"
 git_branch         = "main"
 
 # Flux Git auth is supplied outside Terraform: ssh-agent or a git credential

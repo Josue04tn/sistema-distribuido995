@@ -1,0 +1,39 @@
+#cloud-config
+# Rendered by modules/k3s-nodes/main.tf; do not edit by hand.
+hostname: ${node_name}
+fqdn: ${node_name}.${cluster_domain}
+manage_etc_hosts: false
+ssh_pwauth: false
+disable_root: true
+ssh_authorized_keys: ${ssh_public_keys_json}
+
+package_update: true
+packages:
+  - curl
+  - ca-certificates
+
+write_files:
+  - path: /etc/k3s/k3s.env
+    owner: root:root
+    permissions: '0600'
+    content: |
+      K3S_TOKEN=${k3s_token_json}
+      K3S_VERSION=${k3s_version_json}
+  - path: /usr/local/sbin/install-k3s
+    owner: root:root
+    permissions: '0700'
+    content: |
+      #!/bin/sh
+      set -eu
+      . /etc/k3s/k3s.env
+      export K3S_TOKEN
+      # Traefik is intentionally left enabled; MetalLB owns LoadBalancer IPs.
+      curl -sfL https://get.k3s.io |
+        INSTALL_K3S_VERSION="$K3S_VERSION" \
+        sh -s - server ${k3s_server_args} --disable servicelb --tls-san ${first_node_ip}
+      systemctl is-active --quiet k3s
+
+runcmd:
+  - [ /usr/local/sbin/install-k3s ]
+
+final_message: "K3s server ${node_name} installed; check journalctl -u k3s -f"

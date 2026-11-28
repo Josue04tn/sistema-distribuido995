@@ -31,3 +31,19 @@ mongodb-config/keyfile
 backup-config/
 backup-mongodb/
 respaldo-galera/
+# Terraform - local state and sensitive configuration
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+!*.tfvars.json.example
+backend.hcl
+local-backend.env
+kubeconfig
+kubeconfig-*
+*.tfplan
+tfplan*
+crash.log
+crash.*.log

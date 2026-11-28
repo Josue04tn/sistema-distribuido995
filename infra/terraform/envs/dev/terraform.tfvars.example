@@ -1,0 +1,33 @@
+# Copy to terraform.tfvars and adapt. No real secrets belong in this file.
+libvirt_uri   = "qemu:///system"
+network_cidr  = "10.10.0.0/24"
+node_count    = 3
+memory_gb     = 4
+vcpus         = 2
+disk_gb       = 40
+
+# Replace with your own public key, or leave null (uncomment) to generate one.
+ssh_public_key = "ssh-ed25519 AAAA...REPLACE_ME user@example"
+# ssh_public_key = null
+
+# Leave null to generate a random 48-character token with random_password.
+# k3s_token = "REPLACE_WITH_A_RANDOM_TOKEN"
+k3s_version = "v1.31.2+k3s1"
+
+# Use an internal mirror if cloud-images.ubuntu.com is blocked.
+# base_image_url = "https://mirror.example/ubuntu-24.04-server-cloudimg-amd64.img"
+pool_name    = "k3s-images"
+# User-writable cache; avoids sudo in the local-exec image download.
+download_dir = "/tmp/k3s-images"
+
+kubeconfig_path = "kubeconfig-dev"
+
+# 8 GB RAM hosts: keep replicas low and the UI off.
+longhorn_replicas    = 1
+longhorn_ui_enabled  = false
+
+git_repository_url = "https://github.com/Jesus16218/sistemasdistribuidos.git"
+git_branch         = "main"
+
+# Flux Git auth is supplied outside Terraform: ssh-agent or a git credential
+# helper. Never put a real token in tfvars or in the Flux provider config.

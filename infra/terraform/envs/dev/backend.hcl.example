@@ -1,0 +1,24 @@
+# Copy to backend.hcl (gitignored) and replace placeholders with values from
+# ../bootstrap. Keep one key per environment so dev and prod never share state.
+bucket         = "sistemas-tfstate-CHANGE-ME"
+key            = "dev/terraform.tfstate"
+region         = "us-east-1"
+dynamodb_table = "sistemas-tfstate-locks"
+encrypt        = true
+# For the local Silo/DynamoDB backend this workspace uses encrypt = false.
+
+# Optional SSE-KMS key; omit (or comment out) for SSE-S3/AES256.
+# kms_key_id = "arn:aws:kms:us-east-1:123456789012:key/CHANGE-ME"
+
+# Terraform workspaces append their own suffix to `key`, so the default
+# workspace stays on dev/terraform.tfstate. Prefer separate keys
+# (see envs/prod/backend.hcl.example) over mixing environments in workspaces.
+
+# MinIO / DynamoDB Local alternative (also supported by the S3 backend):
+# endpoints                   = {
+#   s3       = "http://minio.example:9000"
+#   dynamodb = "http://dynamodb-local.example:8000"
+# }
+# use_path_style              = true
+# skip_credentials_validation = true
+# skip_metadata_api_check     = true

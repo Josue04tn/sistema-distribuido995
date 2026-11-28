@@ -1,0 +1,23 @@
+# Copy to backend.hcl (gitignored). Prod uses its own bucket key and lock table
+# entries; never share a state key with dev.
+bucket         = "sistemas-tfstate-CHANGE-ME"
+key            = "prod/terraform.tfstate"
+region         = "us-east-1"
+dynamodb_table = "sistemas-tfstate-locks"
+encrypt        = true
+# For the local Silo/DynamoDB backend this workspace uses encrypt = false.
+
+# Strongly recommended for prod state.
+# kms_key_id = "arn:aws:kms:us-east-1:123456789012:key/CHANGE-ME"
+
+# Workspaces append a suffix to `key`. Prefer separate keys for environments;
+# use a workspace only for multiple instances of prod itself.
+
+# MinIO / DynamoDB Local alternative (also supported by the S3 backend):
+# endpoints                   = {
+#   s3       = "http://minio.example:9000"
+#   dynamodb = "http://dynamodb-local.example:8000"
+# }
+# use_path_style              = true
+# skip_credentials_validation = true
+# skip_metadata_api_check     = true

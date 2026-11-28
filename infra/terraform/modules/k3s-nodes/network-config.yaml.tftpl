@@ -1,0 +1,13 @@
+version: 2
+ethernets:
+  nic0:
+    match:
+      macaddress: "${mac_address}"
+    set-name: ens3
+    addresses:
+      - "${node_ip}/${cidr_prefix}"
+    routes:
+      - to: default
+        via: "${gateway_ip}"
+    nameservers:
+      addresses: ${dns_servers_json}

@@ -1,0 +1,30 @@
+# Copy to terraform.tfvars and adapt. No real secrets belong in this file.
+libvirt_uri   = "qemu:///system"
+network_cidr  = "10.20.0.0/24"
+node_count    = 3
+memory_gb     = 8
+vcpus         = 4
+disk_gb       = 80
+
+ssh_public_key = "ssh-ed25519 AAAA...REPLACE_ME user@example"
+# ssh_public_key = null  # generate an ED25519 pair
+
+# Leave null to generate a random token (recommended).
+# k3s_token = "REPLACE_WITH_A_RANDOM_TOKEN"
+k3s_version = "v1.31.2+k3s1"
+
+# base_image_url = "https://mirror.example/ubuntu-24.04-server-cloudimg-amd64.img"
+pool_name    = "k3s-images"
+download_dir = "/tmp/k3s-images"
+
+kubeconfig_path = "kubeconfig-prod"
+
+# Prod has larger nodes: three Longhorn replicas and the UI are fine here.
+longhorn_replicas        = 3
+longhorn_ui_enabled      = true
+longhorn_reclaim_policy  = "Retain"
+
+git_repository_url = "https://github.com/Jesus16218/sistemasdistribuidos.git"
+git_branch         = "release"
+
+# Flux Git auth is supplied outside Terraform: ssh-agent or a git credential helper.

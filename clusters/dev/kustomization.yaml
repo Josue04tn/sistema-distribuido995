@@ -6,3 +6,4 @@ resources:
   - metallb.yaml
   - mariadb-operator.yaml
   - mariadb-cluster.yaml
+  - mongodb-operator.yaml

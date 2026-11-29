@@ -7,3 +7,4 @@ resources:
   - mariadb-operator.yaml
   - mariadb-cluster.yaml
   - mongodb-operator.yaml
+  - mongodb-cluster.yaml

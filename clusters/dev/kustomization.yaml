@@ -8,3 +8,4 @@ resources:
   - mariadb-cluster.yaml
   - mongodb-operator.yaml
   - mongodb-cluster.yaml
+  - redis-operator.yaml

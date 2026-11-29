@@ -5,3 +5,4 @@ resources:
   - store-catalog.yaml
   - metallb.yaml
   - mariadb-operator.yaml
+  - mariadb-cluster.yaml

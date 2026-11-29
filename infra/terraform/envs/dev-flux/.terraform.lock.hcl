@@ -5,6 +5,7 @@ provider "registry.terraform.io/fluxcd/flux" {
   version     = "1.9.6"
   constraints = "~> 1.9.0, 1.9.6"
   hashes = [
+    "h1:AWacMDMFqHDSPLt1U7vdUVx6Zf4C7N/6kVSwFsnBcrk=",
     "h1:I6qLUCv3vatPybsc4r/sEOefcNqOU4aeeUAyYFXK+AY=",
     "zh:045f6da8c2ebbfc21b7f2050fef3b502ebdbf1cd48d9fc0af869fb0c4ced489c",
     "zh:2b2c56f917f81c5527c463d02608201cc5121535045c7babde5c4d766e200fdc",

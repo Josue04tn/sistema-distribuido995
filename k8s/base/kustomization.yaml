@@ -11,3 +11,4 @@ resources:
   - hpa.yaml
   - pdb.yaml
   - ingress.yaml
+  - network-policies.yaml

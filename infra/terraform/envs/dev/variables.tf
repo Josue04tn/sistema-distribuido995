@@ -140,6 +140,7 @@ variable "git_username" {
 
 variable "git_password" {
   type        = string
+  default     = null
   sensitive   = true
   description = "HTTPS token/password for Flux Git auth. Pass via TF_VAR_git_password; do not commit."
 }

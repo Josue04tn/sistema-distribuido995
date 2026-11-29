@@ -20,6 +20,8 @@ metadata:
 spec:
   interval: 10m
   timeout: 10m
+  upgrade:
+    crds: CreateReplace
   chart:
     spec:
       chart: redis-operator

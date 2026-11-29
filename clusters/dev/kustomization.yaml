@@ -9,3 +9,6 @@ resources:
   - mongodb-operator.yaml
   - mongodb-cluster.yaml
   - redis-operator.yaml
+  - redis-cluster.yaml
+  - rabbitmq-operator.yaml
+  - rabbitmq-cluster.yaml

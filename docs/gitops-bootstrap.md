@@ -24,9 +24,11 @@ El estado original de infraestructura permanece en:
 
 dev/terraform.tfstate
 
-No ejecutar el modulo Flux del entorno dev original.
-Debe deshabilitarse su gestion duplicada antes de volver
-a aplicar la configuracion de infraestructura original.
+El entorno de infraestructura original declara el antiguo módulo Flux como
+retirado con `destroy = false`. Al revisar un plan futuro del entorno
+`dev`, una entrada heredada puede aparecer como retirada del estado sin
+desinstalar Flux. Verificar el plan antes de aplicarlo. El estado de
+`dev-flux` sigue administrando la instalación.
 
 ## Justificacion
 
@@ -51,7 +53,7 @@ se separo la instalacion de FluxCD en otro estado.
 
 ## Pendientes
 
-- Deshabilitar la gestion duplicada de Flux en dev.
+- Verificar el próximo plan de dev con su estado remoto antes de aplicarlo.
 - Automatizacion de imagenes.
 - Promocion entre ambientes.
 - Gestion segura de secretos.

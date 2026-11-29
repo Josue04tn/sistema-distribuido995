@@ -43,16 +43,6 @@ output "longhorn_release_status" {
   description = "Longhorn Helm release status."
 }
 
-output "flux_status" {
-  value       = module.flux_bootstrap.status
-  description = "Flux bootstrap status."
-}
-
-output "flux_path" {
-  value       = module.flux_bootstrap.path
-  description = "Git path reconciled by Flux (clusters/dev)."
-}
-
 output "git_branch" {
   value       = var.git_branch
   description = "Tracked Git branch (main)."

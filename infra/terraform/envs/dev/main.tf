@@ -79,12 +79,12 @@ module "storage" {
   depends_on       = [module.k3s_nodes]
 }
 
-module "flux_bootstrap" {
-  source         = "../../modules/flux-bootstrap"
-  repository_url = var.git_repository_url
-  branch         = var.git_branch
-  path           = "clusters/${local.environment}"
-  interval       = "1m"
-  components     = var.flux_components
-  depends_on     = [module.storage]
+# The isolated dev-flux root owns this bootstrap. A legacy state entry can
+# be removed without uninstalling Flux from the existing cluster.
+removed {
+  from = module.flux_bootstrap
+
+  lifecycle {
+    destroy = false
+  }
 }

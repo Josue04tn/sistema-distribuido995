@@ -44,6 +44,12 @@ jobs:
           terraform init -backend=false
           terraform validate
 
+      - name: Validate DEV Flux bootstrap
+        working-directory: infra/terraform/envs/dev-flux
+        run: |
+          terraform init -backend=false -lockfile=readonly
+          terraform validate
+
       - name: Validate PROD
         working-directory: infra/terraform/envs/prod
         run: |

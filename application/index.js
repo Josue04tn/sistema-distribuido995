@@ -51,6 +51,8 @@ const mongo = new MongoClient(
 
 const redis = createSentinel({
   name: required("REDIS_MASTER_NAME"),
+  nodeClientOptions: { password: process.env.REDIS_PASSWORD },
+  sentinelClientOptions: { password: process.env.REDIS_SENTINEL_PASSWORD },
   sentinelRootNodes: required("REDIS_SENTINELS")
     .split(",")
     .map((endpoint) => {

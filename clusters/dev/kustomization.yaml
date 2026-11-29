@@ -4,3 +4,4 @@ resources:
   - flux-system
   - store-catalog.yaml
   - metallb.yaml
+  - mariadb-operator.yaml

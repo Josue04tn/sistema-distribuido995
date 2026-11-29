@@ -10,3 +10,4 @@ resources:
   - api-service.yaml
   - hpa.yaml
   - pdb.yaml
+  - ingress.yaml

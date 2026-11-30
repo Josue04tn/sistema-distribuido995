@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Lite profile: one k3d server node, zero agents, no LoadBalancer.
+# Lite profile: one k3d server node + one agent (2 nodes), no LoadBalancer.
 # Intended for a Linux/WSL/Git Bash host with 6 GB TOTAL RAM.
+# The agent is capped at 1 GB so the pair stays within a 4 GB container budget.
 # This script is idempotent, but it only changes the cluster when the
 # confirmation variables below are set explicitly.
 set -euo pipefail
@@ -111,7 +112,7 @@ if ! printf '%s' "$free_mb" | grep -Eq '^[0-9]+$'; then
     exit 2
   fi
 elif [ "$free_mb" -lt "$MIN_FREE_MB" ]; then
-  printf 'ERROR: only %s MB RAM is free, but the lite profile needs at least %s MB (6 GB TOTAL machine budget: one server, no agents, no LoadBalancer). Stop other workloads or use the HA profile on a >=16 GB machine.\n' "$free_mb" "$MIN_FREE_MB" >&2
+  printf 'ERROR: only %s MB RAM is free, but the lite profile needs at least %s MB (6 GB TOTAL machine budget: one server + one agent capped at 1 GB, no LoadBalancer). Stop other workloads or use the nano profile with a single node.\n' "$free_mb" "$MIN_FREE_MB" >&2
   exit 2
 else
   printf 'INFO: free RAM check passed (%s MB free, minimum %s MB).\n' "$free_mb" "$MIN_FREE_MB"
@@ -126,7 +127,7 @@ fi
 if k3d cluster list --no-headers | awk '{print $1}' | grep -qx "$CLUSTER_NAME"; then
   printf 'INFO: k3d cluster "%s" already exists; skipping creation.\n' "$CLUSTER_NAME"
 else
-  create_args=(cluster create "$CLUSTER_NAME" --servers 1 --agents 0 --no-lb --wait)
+  create_args=(cluster create "$CLUSTER_NAME" --servers 1 --agents 1 --agents-memory 1g --no-lb --wait)
   if [ "$EXPOSE_PORTS" = yes ]; then
     # With --no-lb, map directly to the single server container.
     create_args+=(-p '8080:80@server:0' -p '4318:4318@server:0')

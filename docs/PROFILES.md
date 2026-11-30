@@ -9,7 +9,7 @@ destino de la migración. El perfil **por defecto es `nano` (4 GB de RAM)**.
 | Aspecto | `nano` (por defecto) | `lite` | `ha` |
 |---|---|---|---|
 | Público | Equipo con **4 GB de RAM total**, incluidos Windows y Docker | Equipo con **6 GB de RAM total** | Hardware real con **≥16 GB de RAM total** |
-| Clúster | **Un nodo K3s/k3d dentro de Docker** | Un nodo K3s/k3d | **3 nodos K3s** aprovisionados con Terraform/libvirt |
+| Clúster | **Un nodo K3s/k3d dentro de Docker** | **2 nodos K3s/k3d**: un servidor + un agente (1 GB de límite) | **3 nodos K3s** aprovisionados con Terraform/libvirt |
 | Overlay | [`k8s/overlays/nano`](../k8s/overlays/nano) | [`k8s/overlays/dev`](../k8s/overlays/dev) | [`k8s/overlays/prod`](../k8s/overlays/prod) |
 | Entrada Flux | [`clusters/nano`](../clusters/nano) | [`clusters/dev`](../clusters/dev) | [`clusters/prod`](../clusters/prod) |
 | Terraform | `infra/terraform/envs/nano` | `infra/terraform/envs/lite` | `infra/terraform/envs/{dev,prod}` |

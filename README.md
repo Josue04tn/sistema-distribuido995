@@ -104,6 +104,7 @@ repositorio; la aplicación queda pendiente en la máquina del usuario.
 | [SECURITY.md](./docs/SECURITY.md) | PSA, redes, TLS, Wazuh y cadena de suministro |
 | [RUNBOOK.md](./docs/RUNBOOK.md) | Despliegue, rollback, incidentes y respaldo |
 | [CUTOVER.md](./docs/CUTOVER.md) | Corte paralelo, DNS, SLO y retiro de HAProxy |
+| [EXECUTION-ORDER.md](./docs/EXECUTION-ORDER.md) | Orden sugerido, estado real de cada fase y pendientes |
 
 `npm audit` informa 5 vulnerabilidades de severidad moderada; están pendientes
 de triaje y no se afirma que el árbol esté limpio.

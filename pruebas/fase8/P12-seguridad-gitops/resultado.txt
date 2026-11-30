@@ -1,0 +1,137 @@
+=== PRUEBA 12 - SEGURIDAD Y GITOPS ===
+Fecha: 2026-11-30 01:42:49
+--- herramientas disponibles ---
+cosign -> NO INSTALADO
+kube-bench -> NO INSTALADO
+flux -> C:\Users\josue\.local\bin\flux
+kubectl -> C:\Program Files\Docker\Docker\resources\bin\kubectl.exe
+
+--- NetworkPolicies ---
+flux-system     allow-egress           <none>                        5h29m
+flux-system     allow-scraping         <none>                        5h29m
+flux-system     allow-webhooks         app=notification-controller   5h29m
+store-catalog   application-traffic    app=application               5h6m
+store-catalog   data-tier-ingress      <none>                        5h3m
+store-catalog   default-deny-ingress   <none>                        5h6m
+store-catalog   observability-scrape   <none>                        5h6m
+store-catalog   web-traffic            app=web                       5h6m
+store-catalog   worker-traffic         app=catalog-worker            5h6m
+--- tipado PSA en namespaces ---
+NAME               STATUS   AGE     ENFORCE
+cert-manager       Active   5h24m   
+default            Active   5h33m   
+flux-system        Active   5h29m   
+kube-node-lease    Active   5h33m   
+kube-public        Active   5h33m   
+kube-system        Active   5h33m   
+mariadb-operator   Active   5h11m   
+observability      Active   5h28m   restricted
+rabbitmq-system    Active   5h8m    
+redis-operator     Active   5h9m    
+security           Active   5h28m   privileged
+store-catalog      Active   5h28m   baseline
+--- RBAC relevante ---
+serviceaccount/catalog-rabbitmq-server       5h7m
+serviceaccount/default                       5h28m
+serviceaccount/mariadb-galera                5h10m
+serviceaccount/maxscale-galera               5h8m
+serviceaccount/mongodb-database              5h10m
+serviceaccount/mongodb-kubernetes-operator   5h10m
+role.rbac.authorization.k8s.io/catalog-rabbitmq-peer-discovery   2026-11-30T01:34:51Z
+role.rbac.authorization.k8s.io/mongodb-database                  2026-11-30T01:32:15Z
+role.rbac.authorization.k8s.io/mongodb-kubernetes-operator       2026-11-30T01:32:15Z
+rolebinding.rbac.authorization.k8s.io/catalog-rabbitmq-server       Role/catalog-rabbitmq-peer-discovery   5h7m
+rolebinding.rbac.authorization.k8s.io/mongodb-database              Role/mongodb-database                  5h10m
+rolebinding.rbac.authorization.k8s.io/mongodb-kubernetes-operator   Role/mongodb-kubernetes-operator       5h10m
+--- HelmReleases de Flux (estado) ---
+cert-manager       cert-manager                 5h24m   True   Helm install succeeded for release cert-manager/cert-manager.v1 with chart cert-manager@v1.16.2
+mariadb-operator   mariadb-operator             5h11m   True   Helm install succeeded for release mariadb-operator/mariadb-operator.v1 with chart mariadb-operator@0.38.1
+mariadb-operator   mariadb-operator-crds        5h11m   True   Helm install succeeded for release mariadb-operator/mariadb-operator-crds.v1 with chart mariadb-operator-crds@0.38.1
+redis-operator     redis-operator               5h8m    True   Helm install succeeded for release redis-operator/redis-operator.v1 with chart redis-operator@0.27.0
+store-catalog      catalog-redis                5h8m    True   Helm upgrade succeeded for release store-catalog/catalog-redis.v2 with chart redis-replication@0.17.1
+store-catalog      mongodb-community-operator   5h10m   True   Helm install succeeded for release store-catalog/mongodb-community-operator.v1 with chart community-operator@0.13.0
+--- GitRepository / Kustomization ---
+No resources found
+--- ingress VIVO (anotaciones, hosts, TLS) ---
+{"kubectl.kubernetes.io/last-applied-configuration":"{\"apiVersion\":\"networking.k8s.io/v1\",\"kind\":\"Ingress\",\"metadata\":{\"annotations\":{\"cert-manager.io/cluster-issuer\":\"selfsigned-cluster-issuer\",\"traefik.ingress.kubernetes.io/router.entrypoints\":\"websecure\",\"traefik.ingress.kubernetes.io/router.middlewares\":\"store-catalog-store-auth@kubernetescrd, store-catalog-store-ratelimit@kubernetescrd\"},\"name\":\"store-catalog\",\"namespace\":\"store-catalog\"},\"spec\":{\"ingressClassName\":\"traefik\",\"rules\":[{\"host\":\"store.local\",\"http\":{\"paths\":[{\"backend\":{\"service\":{\"name\":\"web\",\"port\":{\"number\":80}}},\"path\":\"/\",\"pathType\":\"Prefix\"}]}},{\"host\":\"localhost\",\"http\":{\"paths\":[{\"backend\":{\"service\":{\"name\":\"web\",\"port\":{\"number\":80}}},\"path\":\"/\",\"pathType\":\"Prefix\"}]}}],\"tls\":[{\"hosts\":[\"store.local\",\"localhost\"],\"secretName\":\"store-catalog-tls\"}]}}\n","traefik.ingress.kubernetes.io/router.entrypoints":"web"}
+store.local localhost
+--- ingress EN GIT (base) ---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: store-catalog
+  annotations:
+    cert-manager.io/cluster-issuer: selfsigned-cluster-issuer
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.middlewares: >-
+      store-catalog-store-auth@kubernetescrd,
+      store-catalog-store-ratelimit@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - store.local
+        - localhost
+      secretName: store-catalog-tls
+  rules:
+    - host: store.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  number: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: store-catalog-otlp
+  annotations:
+    cert-manager.io/cluster-issuer: selfsigned-cluster-issuer
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.middlewares: >-
+      store-catalog-store-otlp-strip@kubernetescrd,
+      store-catalog-store-otlp-ratelimit@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - store.local
+        - localhost
+      secretName: store-catalog-tls
+  rules:
+    - host: store.local
+      http:
+        paths:
+          - path: /otlp
+            pathType: Prefix
+            backend:
+              service:
+                name: otel-collector
+                port:
+                  number: 4318
+=== COMPLEMENTO P12 - EJECUCION REAL DE HERRAMIENTAS ===
+Nota: el binario flux de Windows es un ELF de Linux y no ejecuta en PowerShell; se uso la imagen ghcr.io/fluxcd/flux-cli:v2.6.4 desde Docker con un kubeconfig temporal apuntando a host.docker.internal:40569.
+Comando: docker run --rm --add-host host.docker.internal:host-gateway -v <kubeconfig>:/tmp/config:ro ghcr.io/fluxcd/flux-cli:v2.6.4 --kubeconfig /tmp/config get all
+Salida real (ver flux-get-all.txt): solo aparecen 2 HelmRepository y 3 HelmChart en Ready=True; kubectl si muestra 6 HelmRelease en True.
+Comando: kubectl --kubeconfig <kc> annotate helmrelease -n store-catalog catalog-redis reconcile.fluxcd.io/requestedAt="<timestamp>" --overwrite
+Resultado real: helmrelease.helm.toolkit.fluxcd.io/catalog-redis annotated; tras 15 s Ready=True, mensaje "Helm upgrade succeeded for release store-catalog/catalog-redis.v2 with chart redis-replication@0.17.1".
+
+Kube-bench:
+Comando inicial: kubectl --kubeconfig <kc> apply -f infrastructure/security/wazuh/kube-bench.yaml
+Resultado real: RECHAZADO por API: volumes[1].name "etcKubernetes" no cumple RFC 1123; volumeMount no encontrado.
+Se corrigio solo en copia temporal (pruebas/fase8/P12-seguridad-gitops/kube-bench-corrected.yaml): etcKubernetes -> etc-kubernetes y args ["check", "--target", "k3s", "--json"] -> ["run", "--json"] (kube-bench v0.10.0 ya no acepta "check" ni "--target").
+Resultado real: Job ejecutado con warning de PSA restricted (hostPID, privileged, hostPath, runAsNonRoot); logs guardados en kube-bench-resultado.json.
+Totales kube-bench: total_pass=7, total_fail=67, total_warn=56, total_info=0 (control 1: 0/46/13; control 2: 0/6/1; control 3: 0/0/5; control 4: 7/9/8; control 5: 0/6/29).
+Interpretacion: el benchmark NO es una evaluacion CIS limpia. Parte de los FAIL son artefactos del entorno del Job: kubectl dentro del contenedor apunta a localhost:8080 y el SA security:default no tiene permisos cluster-scope; ademas las audit de kubelet usan $kubeletbin sin resolver. Sirve como evidencia de ejecucion real y como hallazgo de configuracion, no como cumplimiento.
+Limpieza: kubectl delete job -n security kube-bench --wait=true.
+
+Cosign:
+cosign no esta instalado en Windows; se uso ghcr.io/sigstore/cosign/cosign:v2.4.1 via Docker.
+Comando: docker run --rm ghcr.io/sigstore/cosign/cosign:v2.4.1 verify ghcr.io/josue04tn/store-catalog-api:1.1.0 --certificate-identity-regexp ".*/.github/workflows/release.yml@refs/heads/main" --certificate-oidc-issuer https://token.actions.githubusercontent.com
+Resultado real: Error: GET https://ghcr.io/token?scope=repository%3Ajosue04tn%2Fstore-catalog-api%3Apull&service=ghcr.io: UNAUTHORIZED: authentication required.
+Interpretacion: la verificacion de firma quedo BLOQUEADA por falta de credenciales GHCR en el equipo; no se afirma que la imagen este firmada o no firmada.
+

@@ -111,7 +111,9 @@ and [docs/QUEUES.md](./docs/QUEUES.md).
   `local-path`; HA adds replicated storage.
 - [x] Default-deny NetworkPolicies with explicit web → API → data/DNS/OTLP flows
   in [k8s/base/network-policies.yaml](./k8s/base/network-policies.yaml).
-- [ ] Apply the overlays in a live cluster and observe the workloads.
+- [x] Apply the overlays in a live cluster and observe the workloads. Verificado en
+  `store-lite` (perfil `lite`, 2 nodos) y evidenciado en
+  `pruebas/fase8/P01-infraestructura/resultado.txt`.
 
 ### Phase 3 – Queues
 - [x] RabbitMQ operator manifests, quorum queues, DLQs, persistence and reduced
@@ -126,7 +128,10 @@ and [docs/QUEUES.md](./docs/QUEUES.md).
 - [x] Optional KEDA `ScaledObject` for HA in
   `infrastructure/rabbitmq/keda/optional/scaledobject.yaml`; KEDA is not
   installed in the 6 GB lite profile.
-- [ ] Exercise publish/consume/DLQ replay against a live RabbitMQ cluster.
+- [x] Exercise publish/consume/DLQ replay against a live RabbitMQ cluster.
+  Ejecutado con eventos `qa-995-*`; el replay desde DLQ funciona, pero se detectó
+  que el worker hace ACK de eventos inválidos en vez de dead-letterearlos
+  (`pruebas/fase8/P09-rabbitmq/resultado.txt`).
 
 ### Phase 4 – CI/CD with GitHub Actions
 - [x] [ci.yml](./.github/workflows/ci.yml): Node tests, non-blocking audit
@@ -174,7 +179,9 @@ and [docs/QUEUES.md](./docs/QUEUES.md).
   [grafana.yaml](./infrastructure/observability/lgtm/grafana.yaml).
 - [x] External black-box checks in [nagios/kubernetes.cfg](./nagios/kubernetes.cfg):
   HTTP/TLS, K3s API, OTLP endpoint and TLS expiry.
-- [ ] Validate dashboards, alert delivery and trace continuity in a live stack.
+- [ ] **OMITIDA por decisión del usuario en la Tarea #995.** No se validaron
+  dashboards, alertas ni continuidad de trazas: `tempo` está en
+  `CrashLoopBackOff` en el clúster de pruebas. No afirmar Fase 6 completada.
 
 ### Phase 7 – Security
 - [x] Wazuh manager, agent-config (FIM/rootcheck/vulnerability detector), agents
@@ -195,6 +202,9 @@ and [docs/QUEUES.md](./docs/QUEUES.md).
 - [x] Supply chain: Trivy, cosign keyless signature, SBOM attestation, Kyverno
   verification policy (suspended in lite, enabled in HA) and Dependabot.
 - [ ] Run kube-bench, cosign verification and incident drills in the live cluster.
+  Parcial: kube-bench se ejecutó con un manifiesto corregido en copia temporal
+  (resultados no limpios, ver `P12-seguridad-gitops`); `cosign verify` quedó
+  bloqueado por `UNAUTHORIZED` de GHCR. No dar por cerrada esta línea.
 
 ### Phase 8 – Cutover and validation
 - [x] Parallel-run/DNS cutover and rollback criteria in
@@ -209,6 +219,9 @@ and [docs/QUEUES.md](./docs/QUEUES.md).
 - [x] HAProxy/Keepalived removal from the production path documented; Compose
   keeps them only as a local development convenience.
 - [ ] Execute backup/restore drills, chaos scenarios and the final traffic cutover.
+  Parcial: restore real en destinos temporales y caída segura del worker
+  (`P13`, `P10`); el corte HTTPS/basic-auth no quedó validado porque el entrypoint
+  efectivo del ingress es `web`, no `websecure`.
 
 ## Proposed repository layout
 
@@ -242,6 +255,16 @@ JSON parsing, `kubectl kustomize` on every Kustomize entrypoint (including the
 new `k8s/overlays/nano` and `clusters/nano`) and `scripts/validate.sh`. Terraform,
 Helm, Flux, kubeconform and container image scans run in CI. The nano profile
 pod budget is ~1.3 Gi requests / ~1.9 Gi limits, leaving headroom under the
-4 GB host limit after the K3s node itself. **No live K3s/k3d cluster, Flux
-reconciliation or Terraform apply was executed here**; those steps remain
-pending on the user's machine.
+4 GB host limit after the K3s node itself.
+
+**Validación en vivo (Tarea #995):** ya se ejecutó un clúster k3d real
+(`store-lite`, perfil `lite` de 2 nodos) y las pruebas P01–P13 están documentadas
+con salidas de terminal en [`pruebas/fase8/INFORME-FASE8.md`](./pruebas/fase8/INFORME-FASE8.md).
+Se observaron 2 nodos `Ready`, 6 HelmReleases en `True`, una reconciliación real
+de Flux, bases y caché respondiendo, colas quorum con replay, HPA escalando y
+restores lógicos en destinos temporales. La afirmación anterior de que no se
+había ejecutado ningún clúster quedó obsoleta. Sí siguen pendientes: `terraform
+apply` (el clúster se levantó con `scripts/lite-up.sh`), Fase 6 (**OMITIDA** por
+decisión del usuario), verificación de firma con cosign por falta de credenciales
+GHCR, corrección del acceso a GHCR en el nodo agente y validación efectiva de
+TLS/basic-auth en el ingress.

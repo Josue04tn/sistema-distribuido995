@@ -1,0 +1,91 @@
+=== PRUEBA 13 - BACKUP/RESTORE Y CUTOVER ===
+Fecha: 2026-11-30 01:49:42 (UTC-03)
+Objetivo: comprobar restauracion real sin sobrescribir datos activos y verificar el corte HTTP/HTTPS del ingress.
+
+--- 1. MariaDB: dump logico y restore en base temporal ---
+Comando ejecutado dentro de mariadb-galera-0 (script mariadb-restore.sh):
+  mariadb-dump -uroot -p"$MARIADB_ROOT_PASSWORD" store > /tmp/qa995-store.sql
+  wc -l /tmp/qa995-store.sql
+  mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -e "SELECT COUNT(*) AS productos_activos FROM store.products"
+  mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -e "DROP DATABASE IF EXISTS qa_995_restore; CREATE DATABASE qa_995_restore"
+  mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" qa_995_restore < /tmp/qa995-store.sql
+  mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -e "SELECT COUNT(*) AS productos_restorados FROM qa_995_restore.products; SELECT COUNT(*) AS productos_activos_intactos FROM store.products"
+  mariadb -uroot -p"$MARIADB_ROOT_PASSWORD" -e "DROP DATABASE qa_995_restore"
+  rm -f /tmp/qa995-store.sql
+
+Resultado real:
+  70 /tmp/qa995-store.sql
+  productos_activos
+  12
+  productos_restorados
+  12
+  productos_activos_intactos
+  12
+
+Nota: el primer intento con comillas anidadas desde PowerShell fallo con "Access denied for user 'root'@'localhost' (using password: YES)" y despues con errores de sintaxis de sh. Se corrigio copiando un script al pod; no se modifico la base activa en ningun momento. Estado: OK.
+
+--- 2. MongoDB: copia y restore en coleccion temporal ---
+Comando ejecutado dentro de mongodb-rs-0 (script mongo-restore.js con mongosh usando connectionString.standard del Secret):
+  const src = db.getSiblingDB("store");
+  const docs = src.product_reviews.find({}).toArray();
+  const scratch = src.qa_995_restore_reviews;
+  scratch.drop(); insertMany(docs);
+  print conteos; scratch.drop();
+
+Resultado real:
+  reseñas_activas=2
+  reseñas_restoradas=2
+  activas_intactas=2
+  coleccion_temporal_eliminada=true
+
+Nota: el primer intento intento crear la base qa_995_restore y fallo con "not authorized on qa_995_restore" porque catalog_mongo solo tiene readWrite sobre store. Se ajusto para usar una coleccion temporal dentro de store. Estado: OK.
+
+--- 3. Redis: backup y restore de clave de cache ---
+Comando ejecutado dentro de catalog-redis-0 (script redis-restore.sh):
+  redis-cli DEL qa:995:restore:cache
+  redis-cli --raw GET store:products:cheapest > /tmp/qa995-cache.json
+  wc -c /tmp/qa995-cache.json
+  redis-cli SET qa:995:restore:cache "$(cat /tmp/qa995-cache.json)"
+  redis-cli --raw GET qa:995:restore:cache | wc -c
+  redis-cli DEL qa:995:restore:cache
+
+Resultado real (tras repoblar cache con GET /api/products/cheapest):
+  X-Request-Trace: ... -> redis (cache miss) -> mariadb (single-flight) -> redis (cache write)
+  1158 /tmp/qa995-cache.json
+  OK
+  1158
+  1
+  clave activa store:products:cheapest EXISTS -> 1
+
+Nota: una primera ejecucion dio 1 byte porque la clave tenia TTL de 60 s ya expirado; se repoblo y repitio. Estado: OK.
+
+--- 4. Cutover / enrutamiento real del ingress ---
+Comandos:
+  curl -k -sS -o NUL -w '%{http_code}' -H 'Host: localhost' http://localhost:8080/
+  curl -k -sS -o NUL -w '%{http_code}' -H 'Host: store.local' http://localhost:8080/
+  curl -k -sS -o NUL -w '%{http_code}' -H 'Host: store.local' https://localhost:8443/
+  curl -k -sS -o NUL -w '%{http_code}' -H 'Host: localhost' https://localhost:8443/
+
+Resultado real:
+  HTTP Host localhost   -> HTTP 200
+  HTTP Host store.local -> HTTP 200
+  HTTPS Host store.local -> HTTP 404
+  HTTPS Host localhost  -> HTTP 404
+
+Ingress vivo:
+  hosts: store.local localhost
+  tls secretName: store-catalog-tls
+  anotaciones efectivas:
+    cert-manager.io/cluster-issuer=selfsigned-cluster-issuer
+    traefik.ingress.kubernetes.io/router.entrypoints=web
+    traefik.ingress.kubernetes.io/router.middlewares=store-catalog-store-auth@kubernetescrd, store-catalog-store-ratelimit@kubernetescrd
+  El ultimo applied configuration tenia router.entrypoints=websecure, pero el valor efectivo es web (deriva real).
+
+Middlewares y secretos presentes: store-auth, store-ratelimit, store-ingress-auth (Opaque), store-catalog-tls (kubernetes.io/tls).
+
+Git (k8s/base/ingress.yaml): declara host store.local, TLS y middlewares store-auth + store-ratelimit; el ingress vivo agrega ademas localhost. No se encontro evidencia de que basic-auth se aplique en la ruta HTTP: las pruebas funcionales de P02 y P08 llegaron sin credenciales y devolvieron 200.
+
+Interpretacion: el corte HTTP por Host funciona para ambos hosts. El corte HTTPS NO quedo validado: el entrypoint efectivo es web y las peticiones a 8443 devuelven 404. La verificacion TLS/basic-auth declarada en Git no corresponde al comportamiento observado en vivo; queda como pendiente real. Estado: PARCIAL.
+
+--- Limpieza ---
+Se eliminaron: base qa_995_restore, coleccion qa_995_restore_reviews, clave qa:995:restore:cache y los scripts temporales dentro de los pods. No se modificaron store.products, store.product_reviews ni store:products:cheapest.

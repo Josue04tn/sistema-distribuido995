@@ -1,0 +1,46 @@
+=== PRUEBA 08 - BASES DE DATOS Y CACHE ===
+Fecha: 2026-11-30 01:30:02
+--- readiness del backend (mariadb/maxscale, mongodb, redis) ---
+{"status":"ready","dependencies":{"mariadb":"ok","mongodb":"ok","redis":"ok"}}
+__HTTP__200
+--- cache: primera lectura (miss esperado) ---
+HTTP/1.1 200 OK
+X-Request-Trace: presentation-lb-unknown -> web-968b7f986-fsmfs -> application-lb-unknown -> app-node-unknown -> redis (cache miss) -> mariadb (single-flight) -> redis (cache write)
+--- cache: segunda lectura (hit esperado) ---
+HTTP/1.1 200 OK
+X-Request-Trace: presentation-lb-unknown -> web-968b7f986-fsmfs -> application-lb-unknown -> app-node-unknown -> redis -> cache hit
+--- cache clear ---
+{"cacheKey":"store:products:cheapest","cacheEntryRemoved":true,"invalidationPublished":true}
+--- cache: lectura tras clear (miss esperado) ---
+HTTP/1.1 200 OK
+X-Request-Trace: presentation-lb-unknown -> web-968b7f986-fsmfs -> application-lb-unknown -> app-node-unknown -> redis (cache miss) -> mariadb (single-flight) -> redis (cache write)
+--- pods reales de datos ---
+catalog-rabbitmq-server-0                      1/1   Running            6 (3h36m ago)    4h54m
+catalog-redis-0                                1/1   Running            6 (3h36m ago)    4h37m
+catalog-redis-s-0                              1/1   Running            6 (3h36m ago)    4h37m
+catalog-redis-s-1                              1/1   Running            6 (3h36m ago)    4h37m
+catalog-redis-s-2                              1/1   Running            6 (3h36m ago)    4h36m
+mariadb-galera-0                               1/1   Running            7 (62s ago)      4h42m
+maxscale-galera-0                              1/1   Running            6 (3h36m ago)    4h36m
+mongodb-rs-0                                   2/2   Running            12 (3h36m ago)   4h56m
+--- MariaDB: tamano de cluster y productos ---
+command terminated with exit code 1
+--- MaxScale: proxy verificado indirectamente por /api/readyz (DB_HOST=maxscale-galera); maxctrl directo devuelve 401 ---
+Error: Server at http://127.0.0.1:8989 responded with 401 Unauthorized to `GET servers`
+{
+    "errors": [
+--- MongoDB: ping ---
+Warning: Could not access file: EACCES: permission denied, mkdir '/data/db/.mongodb'
+1
+--- MongoDB: numero de reseñas en store.product_reviews ---
+Warning: Could not access file: EACCES: permission denied, mkdir '/data/db/.mongodb'
+3
+--- Redis: PING ---
+PONG
+--- Redis Sentinel: master resuelto por mymaster ---
+10.42.0.97
+6379
+--- Redis Sentinel: estado de los 3 sentinels ---
+catalog-redis-s-0                              1/1   Running            6 (3h36m ago)    4h37m
+catalog-redis-s-1                              1/1   Running            6 (3h36m ago)    4h37m
+catalog-redis-s-2                              1/1   Running            6 (3h36m ago)    4h37m

@@ -1,0 +1,9 @@
+NAME                  	REVISION       	SUSPENDED	READY	MESSAGE                                     
+helmrepository/mongodb	sha256:2f27fd68	False    	True 	stored artifact: revision 'sha256:2f27fd68'	
+helmrepository/ot-helm	sha256:603ba345	False    	True 	stored artifact: revision 'sha256:603ba345'	
+
+NAME                                              	REVISION	SUSPENDED	READY	MESSAGE                                                 
+helmchart/redis-operator-redis-operator           	0.27.0  	False    	True 	pulled 'redis-operator' chart with version '0.27.0'    	
+helmchart/store-catalog-catalog-redis             	0.17.1  	False    	True 	pulled 'redis-replication' chart with version '0.17.1' 	
+helmchart/store-catalog-mongodb-community-operator	0.13.0  	False    	True 	pulled 'community-operator' chart with version '0.13.0'	
+

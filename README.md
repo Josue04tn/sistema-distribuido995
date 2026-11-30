@@ -80,6 +80,7 @@ Detalles en [PROFILES.md](./docs/PROFILES.md).
 | `.github/workflows/{ci.yml,release.yml,terraform.yml}` | CI/CD: pruebas/escaneo, publicación firmada y Terraform |
 | `scripts/`, `nagios/` | Validación, arranque lite, backup/restore, caos y checks externos |
 | `docs/` | Runbooks y guías de la migración |
+| `pruebas/fase8/` | Evidencias reales de terminal de las pruebas P01–P13 |
 
 ## Validación estática
 
@@ -90,8 +91,10 @@ kubectl kustomize k8s/overlays/dev > /dev/null
 kubectl kustomize k8s/overlays/prod > /dev/null
 ```
 
-No se ha aplicado ni probado ningún manifiesto en un clúster real desde este
-repositorio; la aplicación queda pendiente en la máquina del usuario.
+Los manifiestos ya fueron aplicados y probados en el clúster real `store-lite`
+(perfil `lite`, 2 nodos) durante la Tarea #995. Las evidencias y resultados se
+recogen en [INFORME-FASE8.md](./pruebas/fase8/INFORME-FASE8.md). Sigue pendiente
+`terraform apply` porque el clúster se levantó con `scripts/lite-up.sh`.
 
 ## Documentación
 
@@ -105,11 +108,15 @@ repositorio; la aplicación queda pendiente en la máquina del usuario.
 | [RUNBOOK.md](./docs/RUNBOOK.md) | Despliegue, rollback, incidentes y respaldo |
 | [CUTOVER.md](./docs/CUTOVER.md) | Corte paralelo, DNS, SLO y retiro de HAProxy |
 | [EXECUTION-ORDER.md](./docs/EXECUTION-ORDER.md) | Orden sugerido, estado real de cada fase y pendientes |
+| [INFORME-FASE8.md](./pruebas/fase8/INFORME-FASE8.md) | Pruebas P01–P13: comandos, métricas, evidencias y comparación Compose vs Kubernetes |
 
 `npm audit` informa 5 vulnerabilidades de severidad moderada; están pendientes
 de triaje y no se afirma que el árbol esté limpio.
 
 ## Estado
 
-Los manifiestos se validan estáticamente con `kubectl kustomize`; su aplicación
-en un clúster real queda pendiente en la máquina del usuario.
+Los manifiestos se validan estáticamente con `kubectl kustomize` y ya fueron
+aplicados y probados en el clúster real `store-lite` (2 nodos). Las evidencias
+P01–P13 están en [INFORME-FASE8.md](./pruebas/fase8/INFORME-FASE8.md);
+`terraform apply` sigue pendiente porque el clúster se levantó con
+`scripts/lite-up.sh`.

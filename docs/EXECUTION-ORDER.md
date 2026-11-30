@@ -12,13 +12,13 @@
 | # | Paso sugerido | Estado | Evidencia |
 |---|---|---|---|
 | 1 | Fases 0 y 1: imágenes, Terraform y decisión `nano`/`lite`/`HA` | EJECUTADO + adaptado | `610638c`, `377bb9f`, `5641893`, `infra/terraform/envs/` |
-| 2 | Fase 5 bootstrap: Flux como camino de reconciliación | EJECUTADO | `9551204`, `ce58dfd`, `clusters/{nano,dev,prod}` |
-| 3 | Fase 2: apps *stateless*, capa de datos e init Job | EJECUTADO + parcheado | `ce58dfd` → `daa7c12`, `k8s/init/schema-job.yaml` |
-| 4 | Fase 4: CI/CD junto a los workloads | EJECUTADO + corregido | `3671e0d`, `f76f7f5`; run `46356004452` ✅ |
-| 5 | Fase 6: OTel + LGTM antes de colas | **OMITIDO** | Decisión del usuario; LGTM suspendido en `nano` |
-| 6 | Fase 3: RabbitMQ, worker e invalidación/refresh de caché | PARCIAL | `infrastructure/rabbitmq/`, `worker/` |
-| 7 | Fase 7: Wazuh y *hardening* | PARCIAL | `infrastructure/security/`, NetworkPolicies |
-| 8 | Fase 8: *cutover* y validación en la máquina del usuario | PARCIAL | 2 nodos `Ready`, `localhost:8080` → 200, CI verde |
+| 2 | Fase 5 bootstrap: Flux como camino de reconciliación | EJECUTADO | `9551204`, `ce58dfd`, `clusters/{nano,dev,prod}`; reconcile real en `P12` |
+| 3 | Fase 2: apps *stateless*, capa de datos e init Job | EJECUTADO + parcheado | `ce58dfd` → `daa7c12`, `k8s/init/schema-job.yaml`; `P01`, `P08` |
+| 4 | Fase 4: CI/CD junto a los workloads | EJECUTADO + corregido | `3671e0d`, `f76f7f5`; run `46356928097` ✅ en `bc1b3b7` |
+| 5 | Fase 6: OTel + LGTM antes de colas | **OMITIDO** | Decisión del usuario; `tempo` en `CrashLoopBackOff` |
+| 6 | Fase 3: RabbitMQ, worker e invalidación/refresh de caché | EJECUTADO + hallazgo | `P08`, `P09`: colas quorum, replay y caché verificados |
+| 7 | Fase 7: Wazuh y *hardening* | PARCIAL | `P12`: NetworkPolicies/PSA/RBAC + kube-bench y cosign con limitaciones |
+| 8 | Fase 8: *cutover* y validación en la máquina del usuario | PARCIAL | `P01`–`P13` en [`INFORME-FASE8.md`](../pruebas/fase8/INFORME-FASE8.md) |
 
 ---
 
@@ -50,9 +50,10 @@ el límite de 4 GB debe estar garantizado y no solo observado.
 - Los pods de `flux-system` están activos; el agente se unió al cluster sin
   problema (`k3d-store-lite-agent-0`, `Ready`).
 
-**Falta:** no ejecutamos `flux reconcile` ni verificamos image automation de extremo
-a extremo. La rama `release` **no existe**, así que la automatización de imágenes
-no tiene rama destino.
+**Avance posterior:** se disparó un `flux reconcile` real sobre
+`helmrelease/catalog-redis` y terminó en `Ready=True` con
+`Helm upgrade succeeded ... redis-replication@0.17.1` (`P12`). La verificación de
+imagen de extremo a extremo sigue pendiente porque la rama `release` **no existe**.
 
 ## 3. Fase 2 — apps *stateless*, datos e init Job
 
@@ -104,8 +105,11 @@ Nagios black-box, dashboards, alertas y `traceparent` Nginx → RabbitMQ → wor
 - Worker: imagen corregida en `f76f7f5` e instrumentación presente.
 - Caché: Redis con Sentinel declarado.
 
-**Falta:** prueba funcional de consumo de eventos, DLQ e invalidación/refresh de
-caché; correlación de trazas con RabbitMQ (depende de la Fase 6, omitida).
+**Validado en `P08`/`P09`:** consumo de eventos, colas quorum, replay desde DLQ,
+invalidación y refresh de caché con datos `qa-995-*` limpiados después. **Hallazgo:**
+el worker hace ACK de eventos inválidos en vez de enviarlos solos a la DLQ. La
+correlación de trazas con RabbitMQ sigue sin validarse porque depende de la Fase 6
+(omitida).
 
 ## 7. Fase 7 — Wazuh y *hardening*
 
@@ -114,9 +118,13 @@ caché; correlación de trazas con RabbitMQ (depende de la Fase 6, omitida).
 - PSA y NetworkPolicies activos, incluidas reglas para probes del kubelet.
 - Trivy visible en CI; Wazuh y Kyverno **suspendidos** en `nano`.
 
-**Falta:** clave age real en `.sops.yaml` (hoy `age1REPLACE_WITH_YOUR_PUBLIC_KEY`),
-rama `release`, verificación cosign, kube-bench, mitigación de CVEs y escenarios
-de caos.
+**Avance en `P12`:** network policies, PSA, RBAC, middlewares y un reconcile real
+de Flux están verificados. Se ejecutó kube-bench con un manifiesto corregido en
+copia temporal: `pass=7, fail=67, warn=56` (resultados no limpios por permisos y
+`kubectl` sin kubeconfig dentro del Job). `cosign verify` terminó con
+`UNAUTHORIZED` de GHCR. Siguen pendientes la clave age real en `.sops.yaml`
+(hoy `age1REPLACE_WITH_YOUR_PUBLIC_KEY`), la rama `release`, la mitigación de CVEs
+y el escenario de caos completo.
 
 ## 8. Fase 8 — *cutover* y validación en la máquina del usuario
 
@@ -127,34 +135,45 @@ de caos.
   - `http://localhost:8080/`, `/api/products/cheapest` y `/healthz` → `200 OK`.
   - CI en verde y validación estática completa.
 
-**Falta:** *cutover* formal, matriz de validación, `terraform apply`, `flux
-reconcile`, pruebas de caos, verificación Nagios y retiro de HAProxy.
+**Cobertura real:** matriz P01–P13 con comandos, parámetros, esperado vs real,
+estado, métricas y evidencia en [`INFORME-FASE8.md`](../pruebas/fase8/INFORME-FASE8.md).
+Incluye carga AB/JMeter/Siege, estrés, DB/caché, colas, caída segura del worker,
+HPA/PDB, seguridad/GitOps y restores en destinos temporales. **Falta:** `terraform
+apply`, verificación Nagios, corte HTTPS/basic-auth y retiro de HAProxy.
 
 ---
 
 ## Qué falta en este trabajo
 
-Ordenado por prioridad:
+Ordenado por prioridad tras ejecutar P01–P13:
 
-1. **Confirmar por escrito que la Fase 6 queda omitida** y marcarla así en el
-   plan, en lugar de dejarla como "pendiente de validar".
-2. **Validar la Fase 3**: RabbitMQ + worker + invalidación/refresh de caché y DLQ.
-3. **Cutover y matriz de validación** de la Fase 8: criterios de éxito, rollback y
-   retiro del stack anterior.
-4. **`terraform apply`** de `nano` y `nano-flux`; hasta ahora solo hay
-   `validate`/`plan`.
-5. **Secretos reales**: reemplazar `age1REPLACE_WITH_YOUR_PUBLIC_KEY` y proveer
-   las claves SOPS/age.
-6. **Rama `release`** o ajustar `release.yml`/image automation para que tenga un
-   destino real.
-7. **Tope duro de RAM**: el servidor sigue sin límite (usa ~2.79 GiB); el agente
-   sí está capsado en 1 GB. Fijar el servidor a ~3 GB solo si se acepta el riesgo
-   de OOM.
-8. **`flux reconcile`** y verificación de image automation en vivo.
-9. **Reparar `scripts/validate.sh`** para Windows/CRLF o documentar que solo se
-   ejecuta en Linux/WSL.
-10. **Conciliar el ingress de `lite`**: en vivo está HTTP plano, en Git sigue
-    HTTPS + basic-auth.
-11. **Triaje de seguridad**: CVEs de imágenes base (volver a `exit-code: 1` cuando
-    estén corregidos), `npm audit`, kube-bench y cosign.
-12. **HA real**: el perfil `ha` espera 3 nodos; en vivo solo hay 2.
+1. **Acceso a GHCR en el agente**: los pods recreados en
+   `k3d-store-lite-agent-0` fallan con `403 Forbidden`; el HPA y la recuperación
+   requirieron `cordon` manual (`P10`, `P11`). Es el bloqueo operativo más alto.
+2. **Worker y DLQ**: hacer que los eventos inválidos se dead-letteren en vez de
+   hacer ACK tras el reintento (`P09`).
+3. **Ingress Git vs vivo**: decidir y aplicar si `websecure`, TLS y basic-auth
+   deben estar activos; en vivo el entrypoint efectivo es `web` y HTTPS devuelve
+   404 (`P13`).
+4. **Fase 6**: mantenerla formalmente **OMITIDA**; no afirmar dashboards, alertas
+   ni trazas hasta reparar `tempo`.
+5. **`terraform apply`** de `nano` y `nano-flux`; hasta ahora solo hay
+   `validate`/`plan` (el clúster se levantó con `scripts/lite-up.sh`).
+6. **Secretos reales**: reemplazar `age1REPLACE_WITH_YOUR_PUBLIC_KEY`, proveer
+   claves SOPS/age y credenciales GHCR para cosign.
+7. **Rama `release`** o ajustar `release.yml`/image automation para que tenga un
+   destino real y verificar image automation de extremo a extremo.
+8. **Seguridad**: corregir `kube-bench.yaml` (`etc-kubernetes` y `run --json`),
+   repetirlo con RBAC/kubeconfig adecuado y triajar CVEs de imágenes base y
+   `npm audit`.
+9. **Tope duro de RAM**: el servidor sigue sin límite; el agente sí está capsado
+   en 1 GB. Fijar el servidor solo si se acepta el riesgo de OOM.
+10. **Reparar `scripts/validate.sh`** para Windows/CRLF o documentar que solo se
+    ejecuta en Linux/WSL.
+11. **HA real**: el perfil `ha` espera 3 nodos y datos replicados; en vivo solo
+    hay 2 nodos y MariaDB/MongoDB de 1 réplica.
+
+**Cierre de datos QA:** la reseña `QA-Tarea995-20261130` y el replay
+`QA-995-DLQ-REPLAY` fueron eliminados en la limpieza de `P09`; al final de la
+sesión la API mostró solo la reseña semilla `Alex` en `ST-001`. Los objetos
+temporales de `P13` y la DLQ también quedaron vacíos.

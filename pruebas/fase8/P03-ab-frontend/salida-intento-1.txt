@@ -1,0 +1,30 @@
+=== PRUEBA 03 - INTENTO 1 (FALLIDO POR HOST HEADER) ===
+Comando: docker run --rm -v ...:/out -e TARGET_URL=http://host.docker.internal:8080/ -e REQUESTS=50 -e CONCURRENCY=5 -e TIMEOUT=30 resilience-lab-ab:latest /runbook/run.sh /out
+
++ ab -n 50 -c 5 -s 30 -r -l http://host.docker.internal:8080/
+This is ApacheBench, Version 2.3 <$Revision: 1934973 $>
+Copyright 1996 Adam Twiss, Zeus Technology Ltd, http://www.zeustech.net/
+Licensed to The Apache Software Foundation, http://www.apache.org/
+
+Benchmarking host.docker.internal (be patient).....done
+
+Server Software:
+Server Hostname:        host.docker.internal
+Server Port:            8080
+
+Document Path:          /
+Document Length:        Variable
+
+Concurrency Level:      5
+Time taken for tests:   0.106 seconds
+Complete requests:      50
+Failed requests:        0
+Non-2xx responses:      50
+Total transferred:      8800 bytes
+HTML transferred:       950 bytes
+Requests per second:    472.42 [#/sec] (mean)
+Time per request:       10.584 [ms] (mean)
+Time per request:       2.117 [ms] (mean, across all concurrent requests)
+Transfer rate:          81.20 [Kbytes/sec] received
+
+Causa: Traefik enruta por Host; "host.docker.internal" no coincide con el host permitido "localhost". Se repite con -H 'Host: localhost'.

@@ -1,0 +1,42 @@
+=== PRUEBA 09 - RABBITMQ / WORKER / DLQ / CACHE ===
+Fecha: 2026-11-30 01:39:41
+--- topologia real ---
+Defaulted container "rabbitmq" out of: rabbitmq, setup-container (init)
+Timeout: 60.0 seconds ...
+Listing queues for vhost / ...
+name	type	messages	consumers
+catalog.dlq	quorum	0	0
+reviews.dlq	quorum	1	0
+reviews.created	quorum	0	1
+catalog.refresh	quorum	0	1
+catalog.changed	quorum	0	1
+--- publicacion de evento invalido (x-qa-tag=qa-995-dlq-invalid) ---
+PUBLISHED invalid event con x-qa-tag=qa-995-dlq-invalid
+--- comportamiento observado ---
+reviews.created failed: Error Invalid review event envelope (1 sola vez)
+reviews.dlq = 0 mensajes: el worker hace ack tras el reintento, por lo que el mensaje invalido se descarta y NO llega a la DLQ de forma natural.
+--- siembra directa de la DLQ y replay ---
+SEEDED reviews.dlq con x-qa-tag=qa-995-dlq-seed
+DLQ_MESSAGE recibido: {"version":1,"id":"64b995aa11cc22dd33ee4455","review":{"sku":"ST-001","reviewer":"QA-995-DLQ-SEED",...}}
+REPLAY publicado a catalog.events/reviews.created y DLQ acknowledge
+--- evidencia de consumo del replay en MongoDB ---
+[{"comment":"Replay corregido de mensaje dead-lettered - Tarea 995","rating":4,"reviewer":"QA-995-DLQ-REPLAY"}]
+--- publicar catalog.refresh ---
+PUBLISHED catalog.refresh para store:products:cheapest
+--- limpiar cache y verificar refresh ---
+{"cacheKey":"store:products:cheapest","cacheEntryRemoved":true,"invalidationPublished":true}
+X-Request-Trace: presentation-lb-unknown -> web-968b7f986-fsmfs -> application-lb-unknown -> app-node-unknown -> redis (cache miss) -> mariadb (single-flight) -> redis (cache write)
+--- limpieza de datos de prueba ---
+2
+Defaulted container "rabbitmq" out of: rabbitmq, setup-container (init)
+Purging queue 'reviews.dlq' in vhost '/' ...
+--- estado final ---
+Defaulted container "rabbitmq" out of: rabbitmq, setup-container (init)
+Timeout: 60.0 seconds ...
+Listing queues for vhost / ...
+name	messages
+catalog.dlq	0
+reviews.dlq	0
+reviews.created	0
+catalog.refresh	0
+catalog.changed	0

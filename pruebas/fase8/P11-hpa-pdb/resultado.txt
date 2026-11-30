@@ -1,0 +1,55 @@
+=== PRUEBA 11 - HPA Y PDB ===
+Fecha: 2026-11-30 01:42:00
+--- HPA y PDB reales ---
+store-catalog   horizontalpodautoscaler.autoscaling/application   Deployment/application   cpu: 259%/75%   1     2     2     5h5m
+store-catalog   horizontalpodautoscaler.autoscaling/web           Deployment/web           cpu: 4%/70%     1     2     1     5h5m
+store-catalog   poddisruptionbudget.policy/application                 1     N/A   0     5h5m
+store-catalog   poddisruptionbudget.policy/catalog-redis-replication   N/A   0     0     4h49m
+store-catalog   poddisruptionbudget.policy/web                         1     N/A   0     5h5m
+--- detalle HPA application ---
+Metrics:                                               ( current / target )
+resource cpu on pods  (as a percentage of request):  259% (259m) / 75%
+Min replicas:                                          1
+Max replicas:                                          2
+ScalingActive   True    ValidMetricFound  the HPA was able to successfully calculate a replica count from cpu resource utilization (percentage of request)
+Events:
+Normal  SuccessfulRescale  10m (x2 over 3h3m)  horizontal-pod-autoscaler  New size: 2; reason: cpu resource utilization (percentage of request) above target
+--- detalle HPA web ---
+Metrics:                                               ( current / target )
+resource cpu on pods  (as a percentage of request):  4% (1m) / 70%
+Min replicas:                                          1
+Max replicas:                                          2
+ScalingActive   True    ValidMetricFound    the HPA was able to successfully calculate a replica count from cpu resource utilization (percentage of request)
+Events:
+Normal  SuccessfulRescale  17m (x2 over 3h47m)    horizontal-pod-autoscaler  New size: 2; reason: cpu resource utilization (percentage of request) above target
+Normal  SuccessfulRescale  9m36s (x2 over 3h42m)  horizontal-pod-autoscaler  New size: 1; reason: All metrics below target
+--- PDB ---
+Name:           application
+Namespace:      store-catalog
+Min available:  1
+Selector:       app=application
+Status:
+    Allowed disruptions:  0
+    Current:              1
+    Desired:              1
+    Total:                2
+Events:                   <none>
+
+
+Name:           web
+Namespace:      store-catalog
+Min available:  1
+Selector:       app=web
+Status:
+    Allowed disruptions:  0
+    Current:              1
+    Desired:              1
+    Total:                1
+Events:                   <none>
+--- replicas desplegadas tras las pruebas de carga ---
+application   1/2   2     1     5h5m
+web           1/1   1     1     5h5m
+=== REMEDIACION P11 ===
+El HPA escalo application a 2 réplicas por CPU 259%/75%, pero la segunda réplica cayo en ImagePullBackOff en el agente (403 GHCR).
+Accion: cordon agente, eliminar réplica fallida, esperar Running en servidor, uncordon.
+Resultado: 2 réplicas de application disponibles en k3d-store-lite-server-0; HPA sigue con min=1 max=2.

@@ -1,0 +1,216 @@
+=== PRUEBA 01 - ESTADO DE INFRAESTRUCTURA ===
+Fecha: 2026-11-30 01:12:57
+--- kubectl get nodes -o wide ---
+NAME                      STATUS   ROLES           AGE    VERSION        INTERNAL-IP   EXTERNAL-IP   OS-IMAGE           KERNEL-VERSION                     CONTAINER-RUNTIME
+k3d-store-lite-agent-0    Ready    <none>          81m    v1.35.5+k3s1   172.20.0.3    <none>        K3s v1.35.5+k3s1   6.6.87.2-microsoft-standard-WSL2   containerd://2.2.3-k3s1
+k3d-store-lite-server-0   Ready    control-plane   5h3m   v1.35.5+k3s1   172.20.0.2    <none>        K3s v1.35.5+k3s1   6.6.87.2-microsoft-standard-WSL2   containerd://2.2.3-k3s1
+--- kubectl get pods,deployments,statefulsets -A --no-headers ---
+cert-manager       pod/cert-manager-678c8785cd-lbqdk                       1/1   Running            7 (3h18m ago)    4h42m
+cert-manager       pod/cert-manager-cainjector-558f5bfd47-6sh9s            1/1   Running            7 (3h19m ago)    4h42m
+cert-manager       pod/cert-manager-webhook-5c7ff8f87c-66w8s               1/1   Running            7                4h42m
+flux-system        pod/helm-controller-68c6555d4-pslvz                     1/1   Running            7                4h59m
+flux-system        pod/image-automation-controller-5d9c855659-zd2x9        1/1   Running            7 (3h18m ago)    4h57m
+flux-system        pod/image-reflector-controller-64f4777849-vnxjs         1/1   Running            6 (3h19m ago)    4h57m
+flux-system        pod/kustomize-controller-6f7958688f-fk7d4               1/1   Running            7 (3h18m ago)    4h59m
+flux-system        pod/notification-controller-5794676858-5j5x4            1/1   Running            6 (3h19m ago)    4h59m
+flux-system        pod/source-controller-75fd474778-7kxd9                  1/1   Running            7                4h59m
+kube-system        pod/coredns-8db54c48d-fkm5n                             1/1   Running            7                5h3m
+kube-system        pod/helm-install-traefik-crd-hgdfp                      0/1   Completed          0                5h2m
+kube-system        pod/helm-install-traefik-jtnqp                          0/1   Completed          1                5h2m
+kube-system        pod/local-path-provisioner-5d9d9885bc-m8j9p             1/1   Running            8                5h3m
+kube-system        pod/metrics-server-786d997795-fz8d4                     1/1   Running            6 (3h19m ago)    5h3m
+kube-system        pod/svclb-traefik-deb2bfc3-gphgr                        2/2   Running            13 (3h19m ago)   5h2m
+kube-system        pod/svclb-traefik-deb2bfc3-wp4pf                        2/2   Running            0                81m
+kube-system        pod/traefik-9bcdbbd9-6sj26                              1/1   Running            7                5h2m
+mariadb-operator   pod/mariadb-operator-5bf99974c4-8kll2                   1/1   Running            6 (3h19m ago)    4h41m
+mariadb-operator   pod/mariadb-operator-cert-controller-67c684847b-6skt8   1/1   Running            6 (3h19m ago)    4h41m
+mariadb-operator   pod/mariadb-operator-webhook-c9f6f469d-4q5ls            1/1   Running            6 (3h19m ago)    4h41m
+observability      pod/grafana-7948b6d54f-vjwww                            1/1   Running            6 (3h19m ago)    4h37m
+observability      pod/loki-67569d5975-w8lmg                               1/1   Running            6 (3h19m ago)    4h17m
+observability      pod/mimir-6fc775b967-gpxqd                              1/1   Running            1 (3h19m ago)    3h31m
+observability      pod/otel-collector-5bd84bf5d5-pr5r2                     1/1   Running            1 (3h19m ago)    3h34m
+observability      pod/tempo-7984c667dc-9vbpg                              0/1   CrashLoopBackOff   49 (102s ago)    3h30m
+rabbitmq-system    pod/rabbitmq-cluster-operator-59b7cf6976-jwcvm          1/1   Running            6 (3h19m ago)    4h39m
+redis-operator     pod/redis-operator-5b9c65594-6ssjr                      1/1   Running            6 (3h19m ago)    4h39m
+security           pod/wazuh-agent-6t4pl                                   1/1   Running            0                81m
+security           pod/wazuh-agent-d6ljx                                   1/1   Running            1 (3h19m ago)    3h40m
+security           pod/wazuh-manager-85848b88d-c2x98                       2/2   Running            3 (32m ago)      3h39m
+store-catalog      pod/application-6fd89f8f66-ssmfb                        1/1   Running            4 (3h17m ago)    3h20m
+store-catalog      pod/catalog-rabbitmq-server-0                           1/1   Running            6 (3h19m ago)    4h37m
+store-catalog      pod/catalog-redis-0                                     1/1   Running            6 (3h19m ago)    4h20m
+store-catalog      pod/catalog-redis-s-0                                   1/1   Running            6 (3h19m ago)    4h20m
+store-catalog      pod/catalog-redis-s-1                                   1/1   Running            6 (3h19m ago)    4h20m
+store-catalog      pod/catalog-redis-s-2                                   1/1   Running            6 (3h19m ago)    4h19m
+store-catalog      pod/catalog-worker-55c98cd89c-n9q8x                     1/1   Running            16 (3h17m ago)   4h19m
+store-catalog      pod/mariadb-galera-0                                    1/1   Running            6 (3h19m ago)    4h25m
+store-catalog      pod/maxscale-galera-0                                   1/1   Running            6 (3h19m ago)    4h19m
+store-catalog      pod/mongodb-kubernetes-operator-75f887f97d-nxptl        1/1   Running            6 (3h19m ago)    4h40m
+store-catalog      pod/mongodb-rs-0                                        2/2   Running            12 (3h19m ago)   4h39m
+store-catalog      pod/web-968b7f986-fsmfs                                 1/1   Running            10 (3h19m ago)   4h36m
+cert-manager       deployment.apps/cert-manager                       1/1   1     1     4h43m
+cert-manager       deployment.apps/cert-manager-cainjector            1/1   1     1     4h43m
+cert-manager       deployment.apps/cert-manager-webhook               1/1   1     1     4h43m
+flux-system        deployment.apps/helm-controller                    1/1   1     1     5h
+flux-system        deployment.apps/image-automation-controller        1/1   1     1     4h58m
+flux-system        deployment.apps/image-reflector-controller         1/1   1     1     4h58m
+flux-system        deployment.apps/kustomize-controller               1/1   1     1     5h
+flux-system        deployment.apps/notification-controller            1/1   1     1     5h
+flux-system        deployment.apps/source-controller                  1/1   1     1     5h
+kube-system        deployment.apps/coredns                            1/1   1     1     5h3m
+kube-system        deployment.apps/local-path-provisioner             1/1   1     1     5h3m
+kube-system        deployment.apps/metrics-server                     1/1   1     1     5h3m
+kube-system        deployment.apps/traefik                            1/1   1     1     5h3m
+mariadb-operator   deployment.apps/mariadb-operator                   1/1   1     1     4h41m
+mariadb-operator   deployment.apps/mariadb-operator-cert-controller   1/1   1     1     4h41m
+mariadb-operator   deployment.apps/mariadb-operator-webhook           1/1   1     1     4h41m
+observability      deployment.apps/grafana                            1/1   1     1     4h38m
+observability      deployment.apps/loki                               1/1   1     1     4h38m
+observability      deployment.apps/mimir                              1/1   1     1     4h38m
+observability      deployment.apps/otel-collector                     1/1   1     1     4h38m
+observability      deployment.apps/tempo                              0/1   1     0     4h38m
+rabbitmq-system    deployment.apps/rabbitmq-cluster-operator          1/1   1     1     4h39m
+redis-operator     deployment.apps/redis-operator                     1/1   1     1     4h39m
+security           deployment.apps/wazuh-manager                      1/1   1     1     4h38m
+store-catalog      deployment.apps/application                        1/1   1     1     4h36m
+store-catalog      deployment.apps/catalog-worker                     1/1   1     1     4h36m
+store-catalog      deployment.apps/mongodb-kubernetes-operator        1/1   1     1     4h40m
+store-catalog      deployment.apps/web                                1/1   1     1     4h36m
+store-catalog   statefulset.apps/catalog-rabbitmq-server   1/1   4h37m
+store-catalog   statefulset.apps/catalog-redis             1/1   4h20m
+store-catalog   statefulset.apps/catalog-redis-s           3/3   4h20m
+store-catalog   statefulset.apps/mariadb-galera            1/1   4h40m
+store-catalog   statefulset.apps/maxscale-galera           1/1   4h38m
+store-catalog   statefulset.apps/mongodb-rs                1/1   4h39m
+store-catalog   statefulset.apps/mongodb-rs-arb            0/0   4h39m
+--- kubectl get svc,ingress -A --no-headers ---
+cert-manager       service/cert-manager-webhook       ClusterIP      10.43.41.205    <none>                  443/TCP                        4h42m
+default            service/kubernetes                 ClusterIP      10.43.0.1       <none>                  443/TCP                        5h3m
+flux-system        service/notification-controller    ClusterIP      10.43.206.20    <none>                  80/TCP,443/TCP                 4h59m
+flux-system        service/source-controller          ClusterIP      10.43.107.139   <none>                  80/TCP,443/TCP                 4h59m
+flux-system        service/webhook-receiver           ClusterIP      10.43.227.8     <none>                  80/TCP,443/TCP                 4h59m
+kube-system        service/kube-dns                   ClusterIP      10.43.0.10      <none>                  53/UDP,53/TCP,9153/TCP         5h3m
+kube-system        service/metrics-server             ClusterIP      10.43.164.173   <none>                  443/TCP                        5h3m
+kube-system        service/traefik                    LoadBalancer   10.43.223.250   172.20.0.2,172.20.0.3   80:32487/TCP,443:30466/TCP     5h2m
+mariadb-operator   service/mariadb-operator-webhook   ClusterIP      10.43.29.113    <none>                  443/TCP                        4h41m
+observability      service/grafana                    ClusterIP      10.43.254.79    <none>                  3000/TCP                       4h37m
+observability      service/loki                       ClusterIP      10.43.192.14    <none>                  3100/TCP                       4h37m
+observability      service/mimir                      ClusterIP      10.43.73.181    <none>                  9009/TCP                       4h37m
+observability      service/otel-collector             ClusterIP      10.43.122.186   <none>                  4317/TCP,4318/TCP              4h37m
+observability      service/tempo                      ClusterIP      10.43.169.251   <none>                  3200/TCP,4317/TCP,4318/TCP     4h37m
+security           service/wazuh-manager              ClusterIP      10.43.129.49    <none>                  1514/TCP,1515/TCP              4h37m
+store-catalog      service/application                ClusterIP      10.43.9.124     <none>                  8080/TCP                       4h36m
+store-catalog      service/catalog-rabbitmq           ClusterIP      10.43.29.208    <none>                  15672/TCP,15692/TCP,5672/TCP   4h37m
+store-catalog      service/catalog-rabbitmq-nodes     ClusterIP      None            <none>                  4369/TCP,25672/TCP             4h37m
+store-catalog      service/catalog-redis              ClusterIP      10.43.179.238   <none>                  6379/TCP                       4h20m
+store-catalog      service/catalog-redis-additional   ClusterIP      10.43.37.189    <none>                  6379/TCP                       4h20m
+store-catalog      service/catalog-redis-headless     ClusterIP      None            <none>                  6379/TCP                       4h20m
+store-catalog      service/catalog-redis-master       ClusterIP      10.43.15.193    <none>                  6379/TCP                       4h20m
+store-catalog      service/catalog-redis-replica      ClusterIP      10.43.2.203     <none>                  6379/TCP                       4h20m
+store-catalog      service/catalog-redis-s-hl         ClusterIP      None            <none>                  26379/TCP                      4h20m
+store-catalog      service/mariadb-galera             ClusterIP      10.43.131.167   <none>                  3306/TCP                       4h40m
+store-catalog      service/mariadb-galera-internal    ClusterIP      None            <none>                  3306/TCP                       4h40m
+store-catalog      service/maxscale-galera            ClusterIP      10.43.75.3      <none>                  8989/TCP,3306/TCP              4h38m
+store-catalog      service/maxscale-galera-internal   ClusterIP      None            <none>                  <none>                         4h38m
+store-catalog      service/mongodb-rs-svc             ClusterIP      None            <none>                  27017/TCP                      4h39m
+store-catalog      service/web                        ClusterIP      10.43.136.232   <none>                  80/TCP                         4h36m
+store-catalog   ingress.networking.k8s.io/store-catalog        traefik   store.local,localhost   172.20.0.2,172.20.0.3   80        4h36m
+store-catalog   ingress.networking.k8s.io/store-catalog-otlp   traefik   store.local,localhost   172.20.0.2,172.20.0.3   80, 443   4h36m
+--- kubectl top nodes ---
+NAME                      CPU(cores)   CPU(%)   MEMORY(bytes)   MEMORY(%)   
+k3d-store-lite-agent-0    40m          0%       258Mi           2%          
+k3d-store-lite-server-0   1169m        14%      2863Mi          28%
+--- kubectl top pods -A --sort=-memory ---
+error: unknown flag: --sort
+See 'kubectl top pod --help' for usage.
+--- kubectl get gitrepositories,kustomizations,helmreleases -A --no-headers ---
+cert-manager       helmrelease.helm.toolkit.fluxcd.io/cert-manager                 4h54m   True   Helm install succeeded for release cert-manager/cert-manager.v1 with chart cert-manager@v1.16.2
+mariadb-operator   helmrelease.helm.toolkit.fluxcd.io/mariadb-operator             4h42m   True   Helm install succeeded for release mariadb-operator/mariadb-operator.v1 with chart mariadb-operator@0.38.1
+mariadb-operator   helmrelease.helm.toolkit.fluxcd.io/mariadb-operator-crds        4h42m   True   Helm install succeeded for release mariadb-operator/mariadb-operator-crds.v1 with chart mariadb-operator-crds@0.38.1
+redis-operator     helmrelease.helm.toolkit.fluxcd.io/redis-operator               4h39m   True   Helm install succeeded for release redis-operator/redis-operator.v1 with chart redis-operator@0.27.0
+store-catalog      helmrelease.helm.toolkit.fluxcd.io/catalog-redis                4h39m   True   Helm upgrade succeeded for release store-catalog/catalog-redis.v2 with chart redis-replication@0.17.1
+store-catalog      helmrelease.helm.toolkit.fluxcd.io/mongodb-community-operator   4h40m   True   Helm install succeeded for release store-catalog/mongodb-community-operator.v1 with chart community-operator@0.13.0
+--- kubectl get pvc,pv -A --no-headers ---
+observability   persistentvolumeclaim/loki-data                               Bound   pvc-39452e24-1629-4341-8d13-b8654a7d19f5   1Gi     RWO   local-path   <unset>   4h37m
+observability   persistentvolumeclaim/mimir-data                              Bound   pvc-36637100-59d6-4d4c-b2dc-720e74fa37c2   1Gi     RWO   local-path   <unset>   4h37m
+observability   persistentvolumeclaim/tempo-data                              Bound   pvc-f1f95067-f3b1-4f7f-996b-bdd89edce82c   1Gi     RWO   local-path   <unset>   4h37m
+store-catalog   persistentvolumeclaim/catalog-redis-catalog-redis-0           Bound   pvc-64bec9dc-c4a7-421e-9c19-eec7d67a916e   1Gi     RWO   local-path   <unset>   4h20m
+store-catalog   persistentvolumeclaim/data-volume-mongodb-rs-0                Bound   pvc-944106d7-4ae0-4989-bd81-c1e05024389c   1Gi     RWO   local-path   <unset>   4h39m
+store-catalog   persistentvolumeclaim/logs-volume-mongodb-rs-0                Bound   pvc-0a829550-ea89-4f09-aa2e-f6243e1835ea   512Mi   RWO   local-path   <unset>   4h39m
+store-catalog   persistentvolumeclaim/persistence-catalog-rabbitmq-server-0   Bound   pvc-68a3f371-8c92-4627-932c-7d448d06b695   1Gi     RWO   local-path   <unset>   4h37m
+store-catalog   persistentvolumeclaim/storage-mariadb-galera-0                Bound   pvc-44b2da05-34df-46c3-af6b-a8c7620f37aa   1Gi     RWO   local-path   <unset>   4h40m
+store-catalog   persistentvolumeclaim/storage-maxscale-galera-0               Bound   pvc-3619afd3-5894-4dd8-b23f-e1390c2bf8b7   100Mi   RWO   local-path   <unset>   4h39m
+      persistentvolume/pvc-0a829550-ea89-4f09-aa2e-f6243e1835ea   512Mi   RWO   Delete   Bound   store-catalog/logs-volume-mongodb-rs-0                local-path   <unset>         4h39m
+      persistentvolume/pvc-3619afd3-5894-4dd8-b23f-e1390c2bf8b7   100Mi   RWO   Delete   Bound   store-catalog/storage-maxscale-galera-0               local-path   <unset>         4h38m
+      persistentvolume/pvc-36637100-59d6-4d4c-b2dc-720e74fa37c2   1Gi     RWO   Delete   Bound   observability/mimir-data                              local-path   <unset>         4h37m
+      persistentvolume/pvc-39452e24-1629-4341-8d13-b8654a7d19f5   1Gi     RWO   Delete   Bound   observability/loki-data                               local-path   <unset>         4h37m
+      persistentvolume/pvc-44b2da05-34df-46c3-af6b-a8c7620f37aa   1Gi     RWO   Delete   Bound   store-catalog/storage-mariadb-galera-0                local-path   <unset>         4h40m
+      persistentvolume/pvc-64bec9dc-c4a7-421e-9c19-eec7d67a916e   1Gi     RWO   Delete   Bound   store-catalog/catalog-redis-catalog-redis-0           local-path   <unset>         4h20m
+      persistentvolume/pvc-68a3f371-8c92-4627-932c-7d448d06b695   1Gi     RWO   Delete   Bound   store-catalog/persistence-catalog-rabbitmq-server-0   local-path   <unset>         4h37m
+      persistentvolume/pvc-944106d7-4ae0-4989-bd81-c1e05024389c   1Gi     RWO   Delete   Bound   store-catalog/data-volume-mongodb-rs-0                local-path   <unset>         4h39m
+      persistentvolume/pvc-f1f95067-f3b1-4f7f-996b-bdd89edce82c   1Gi     RWO   Delete   Bound   observability/tempo-data                              local-path   <unset>         4h37m
+=== COMPLEMENTO P01 (comandos que no quedaron registrados) ===
+--- kubectl get svc,ingress -A --no-headers ---
+cert-manager       service/cert-manager-webhook       ClusterIP      10.43.41.205    <none>                  443/TCP                        4h43m
+default            service/kubernetes                 ClusterIP      10.43.0.1       <none>                  443/TCP                        5h3m
+flux-system        service/notification-controller    ClusterIP      10.43.206.20    <none>                  80/TCP,443/TCP                 5h
+flux-system        service/source-controller          ClusterIP      10.43.107.139   <none>                  80/TCP,443/TCP                 5h
+flux-system        service/webhook-receiver           ClusterIP      10.43.227.8     <none>                  80/TCP,443/TCP                 5h
+kube-system        service/kube-dns                   ClusterIP      10.43.0.10      <none>                  53/UDP,53/TCP,9153/TCP         5h3m
+kube-system        service/metrics-server             ClusterIP      10.43.164.173   <none>                  443/TCP                        5h3m
+kube-system        service/traefik                    LoadBalancer   10.43.223.250   172.20.0.2,172.20.0.3   80:32487/TCP,443:30466/TCP     5h3m
+mariadb-operator   service/mariadb-operator-webhook   ClusterIP      10.43.29.113    <none>                  443/TCP                        4h42m
+observability      service/grafana                    ClusterIP      10.43.254.79    <none>                  3000/TCP                       4h38m
+observability      service/loki                       ClusterIP      10.43.192.14    <none>                  3100/TCP                       4h38m
+observability      service/mimir                      ClusterIP      10.43.73.181    <none>                  9009/TCP                       4h38m
+observability      service/otel-collector             ClusterIP      10.43.122.186   <none>                  4317/TCP,4318/TCP              4h38m
+observability      service/tempo                      ClusterIP      10.43.169.251   <none>                  3200/TCP,4317/TCP,4318/TCP     4h38m
+security           service/wazuh-manager              ClusterIP      10.43.129.49    <none>                  1514/TCP,1515/TCP              4h38m
+store-catalog      service/application                ClusterIP      10.43.9.124     <none>                  8080/TCP                       4h37m
+store-catalog      service/catalog-rabbitmq           ClusterIP      10.43.29.208    <none>                  15672/TCP,15692/TCP,5672/TCP   4h38m
+store-catalog      service/catalog-rabbitmq-nodes     ClusterIP      None            <none>                  4369/TCP,25672/TCP             4h38m
+store-catalog      service/catalog-redis              ClusterIP      10.43.179.238   <none>                  6379/TCP                       4h21m
+store-catalog      service/catalog-redis-additional   ClusterIP      10.43.37.189    <none>                  6379/TCP                       4h21m
+store-catalog      service/catalog-redis-headless     ClusterIP      None            <none>                  6379/TCP                       4h21m
+store-catalog      service/catalog-redis-master       ClusterIP      10.43.15.193    <none>                  6379/TCP                       4h21m
+store-catalog      service/catalog-redis-replica      ClusterIP      10.43.2.203     <none>                  6379/TCP                       4h21m
+store-catalog      service/catalog-redis-s-hl         ClusterIP      None            <none>                  26379/TCP                      4h21m
+store-catalog      service/mariadb-galera             ClusterIP      10.43.131.167   <none>                  3306/TCP                       4h41m
+store-catalog      service/mariadb-galera-internal    ClusterIP      None            <none>                  3306/TCP                       4h41m
+store-catalog      service/maxscale-galera            ClusterIP      10.43.75.3      <none>                  8989/TCP,3306/TCP              4h39m
+store-catalog      service/maxscale-galera-internal   ClusterIP      None            <none>                  <none>                         4h39m
+store-catalog      service/mongodb-rs-svc             ClusterIP      None            <none>                  27017/TCP                      4h40m
+store-catalog      service/web                        ClusterIP      10.43.136.232   <none>                  80/TCP                         4h37m
+store-catalog   ingress.networking.k8s.io/store-catalog        traefik   store.local,localhost   172.20.0.2,172.20.0.3   80        4h37m
+store-catalog   ingress.networking.k8s.io/store-catalog-otlp   traefik   store.local,localhost   172.20.0.2,172.20.0.3   80, 443   4h37m
+--- kubectl top nodes ---
+NAME                      CPU(cores)   CPU(%)   MEMORY(bytes)   MEMORY(%)   
+k3d-store-lite-agent-0    33m          0%       258Mi           2%          
+k3d-store-lite-server-0   529m         6%       2865Mi          28%
+--- kubectl top pods -A (top 20 por memoria) ---
+security           wazuh-manager-85848b88d-c2x98                       9m           408Mi           
+store-catalog      mariadb-galera-0                                    6m           168Mi           
+store-catalog      mongodb-rs-0                                        48m          162Mi           
+store-catalog      catalog-rabbitmq-server-0                           13m          93Mi            
+observability      grafana-7948b6d54f-vjwww                            6m           73Mi            
+store-catalog      application-6fd89f8f66-ssmfb                        10m          65Mi            
+observability      otel-collector-5bd84bf5d5-pr5r2                     4m           62Mi            
+observability      loki-67569d5975-w8lmg                               14m          61Mi            
+store-catalog      catalog-worker-55c98cd89c-n9q8x                     10m          56Mi            
+mariadb-operator   mariadb-operator-5bf99974c4-8kll2                   11m          38Mi            
+flux-system        source-controller-75fd474778-7kxd9                  3m           38Mi            
+flux-system        helm-controller-68c6555d4-pslvz                     2m           36Mi            
+observability      mimir-6fc775b967-gpxqd                              9m           30Mi            
+cert-manager       cert-manager-cainjector-558f5bfd47-6sh9s            2m           28Mi            
+kube-system        metrics-server-786d997795-fz8d4                     9m           27Mi            
+security           wazuh-agent-d6ljx                                   1m           26Mi            
+security           wazuh-agent-6t4pl                                   1m           26Mi            
+flux-system        notification-controller-5794676858-5j5x4            2m           25Mi            
+kube-system        traefik-9bcdbbd9-6sj26                              1m           24Mi            
+redis-operator     redis-operator-5b9c65594-6ssjr                      5m           21Mi
+--- kubectl get gitrepositories,kustomizations,helmreleases -A --no-headers ---
+cert-manager       helmrelease.helm.toolkit.fluxcd.io/cert-manager                 4h55m   True   Helm install succeeded for release cert-manager/cert-manager.v1 with chart cert-manager@v1.16.2
+mariadb-operator   helmrelease.helm.toolkit.fluxcd.io/mariadb-operator             4h42m   True   Helm install succeeded for release mariadb-operator/mariadb-operator.v1 with chart mariadb-operator@0.38.1
+mariadb-operator   helmrelease.helm.toolkit.fluxcd.io/mariadb-operator-crds        4h42m   True   Helm install succeeded for release mariadb-operator/mariadb-operator-crds.v1 with chart mariadb-operator-crds@0.38.1
+redis-operator     helmrelease.helm.toolkit.fluxcd.io/redis-operator               4h39m   True   Helm install succeeded for release redis-operator/redis-operator.v1 with chart redis-operator@0.27.0
+store-catalog      helmrelease.helm.toolkit.fluxcd.io/catalog-redis                4h39m   True   Helm upgrade succeeded for release store-catalog/catalog-redis.v2 with chart redis-replication@0.17.1
+store-catalog      helmrelease.helm.toolkit.fluxcd.io/mongodb-community-operator   4h41m   True   Helm install succeeded for release store-catalog/mongodb-community-operator.v1 with chart community-operator@0.13.0

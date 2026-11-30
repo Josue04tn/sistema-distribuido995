@@ -1,0 +1,109 @@
+=== PRUEBA 02 - INTEGRACION FUNCIONAL ===
+Fecha: 2026-11-30 01:11:09
+Endpoint base: http://localhost:8080
+SKU seleccionado para reseña: 
+--- GET http://localhost:8080/ ---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Website node 1</title>
+  <link rel="stylesheet" href="/catalog.css">
+</head>
+<body>
+  <h1>Website node 1</h1>
+  <section aria-labelledby="api-explorer-title">
+    <h2 id="api-explorer-title">API explorer</h2>
+    <label for="api-endpoint">Endpoint</label>
+    <select id="api-endpoint">
+      <option value="/products/cheapest">GET /products/cheapest ΓÇö cheapest products</option>
+      <option value="/products/ST-001/reviews">GET /products/ST-001/reviews ΓÇö product reviews</option>
+      <option value="/">GET / ΓÇö API information</option>
+      <option value="/health">GET /health ΓÇö service health</option>
+    </select>
+    <button id="query-api" type="button">Query endpoint</button>
+    <button id="clear-cache" type="button">Clear Redis catalog cache</button>
+    <p id="api-result-status" role="status"></p>
+    <ol id="api-trace" class="pipeline" aria-label="API explorer request pipeline"></ol>
+    <pre id="api-result" aria-live="polite"></pre>
+  </section>
+  <section aria-labelledby="request-flow-title">
+    <h2 id="request-flow-title">Live request traces</h2>
+    <p>Each pipeline shows the components used by its API request.</p>
+    <h3>Cheapest products</h3>
+    <ol id="products-trace" class="pipeline" aria-label="Cheapest products request pipeline"></ol>
+    <h3>Product reviews (ST-001)</h3>
+    <ol id="reviews-trace" class="pipeline" aria-label="Product reviews request pipeline"></ol>
+  </section>
+  <h2>Ten cheapest products</h2>
+  <p id="status">Loading products...</p>
+  <ol id="products"></ol>
+  <h2>Recent product reviews</h2>
+  <p id="reviews-status">Loading reviews...</p>
+  <ul id="reviews"></ul>
+  <script src="/otel-browser.js" defer></script>
+  <script src="/catalog.js" defer></script>
+</body>
+</html>
+
+__HTTP__200
+__TIME__0.016265
+--- GET http://localhost:8080/healthz ---
+ok
+
+__HTTP__200
+__TIME__0.010724
+--- GET http://localhost:8080/api/health ---
+{"status":"ok"}
+__HTTP__200
+__TIME__0.014950
+--- GET http://localhost:8080/api/healthz ---
+{"status":"ok","service":"store-catalog-api"}
+__HTTP__200
+__TIME__0.008428
+--- GET http://localhost:8080/api/readyz ---
+{"status":"ready","dependencies":{"mariadb":"ok","mongodb":"ok","redis":"ok"}}
+__HTTP__200
+__TIME__0.011601
+--- GET http://localhost:8080/api/products/cheapest ---
+[{"id":1,"sku":"ST-001","name":"Cotton Tote Bag","description":"Reusable natural cotton shopping bag.","price":"3.49"},{"id":2,"sku":"ST-002","name":"Wooden Pencil Set","description":"Pack of six graphite pencils.","price":"4.25"},{"id":3,"sku":"ST-003","name":"Ceramic Mug","description":"Everyday 350 ml stoneware mug.","price":"5.99"},{"id":4,"sku":"ST-004","name":"Pocket Notebook","description":"A6 ruled notebook with 96 pages.","price":"6.50"},{"id":5,"sku":"ST-005","name":"Stainless Water Bottle","description":"Reusable 500 ml bottle.","price":"8.75"},{"id":6,"sku":"ST-006","name":"Canvas Apron","description":"Durable cotton canvas kitchen apron.","price":"11.25"},{"id":7,"sku":"ST-007","name":"Desk Plant","description":"Small low-maintenance indoor plant.","price":"12.99"},{"id":8,"sku":"ST-008","name":"Wool Blend Scarf","description":"Soft midweight scarf for cool weather.","price":"15.50"},{"id":9,"sku":"ST-009","name":"Insulated Lunch Box","description":"Compact lunch box with thermal lining.","price":"18.00"},{"id":10,"sku":"ST-010","name":"Wireless Mouse","description":"Compact wireless mouse with USB receiver.","price":"21.99"}]
+__HTTP__200
+__TIME__0.013196
+--- GET http://localhost:8080/api/products//reviews ---
+{"error":"Not found"}
+__HTTP__404
+__TIME__0.030140
+--- POST http://localhost:8080/api/products//reviews ---
+{"error":"Not found"}
+__HTTP__404
+__TIME__0.029344
+--- POST http://localhost:8080/api/cache/clear ---
+{"cacheKey":"store:products:cheapest","cacheEntryRemoved":true,"invalidationPublished":true}
+__HTTP__200
+__TIME__0.508317
+--- GET http://localhost:8080/api/products/cheapest (post-cache-clear) ---
+[{"id":1,"sku":"ST-001","name":"Cotton Tote Bag","description":"Reusable natural cotton shopping bag.","price":"3.49"},{"id":2,"sku":"ST-002","name":"Wooden Pencil Set","description":"Pack of six graphite pencils.","price":"4.25"},{"id":3,"sku":"ST-003","name":"Ceramic Mug","description":"Everyday 350 ml stoneware mug.","price":"5.99"},{"id":4,"sku":"ST-004","name":"Pocket Notebook","description":"A6 ruled notebook with 96 pages.","price":"6.50"},{"id":5,"sku":"ST-005","name":"Stainless Water Bottle","description":"Reusable 500 ml bottle.","price":"8.75"},{"id":6,"sku":"ST-006","name":"Canvas Apron","description":"Durable cotton canvas kitchen apron.","price":"11.25"},{"id":7,"sku":"ST-007","name":"Desk Plant","description":"Small low-maintenance indoor plant.","price":"12.99"},{"id":8,"sku":"ST-008","name":"Wool Blend Scarf","description":"Soft midweight scarf for cool weather.","price":"15.50"},{"id":9,"sku":"ST-009","name":"Insulated Lunch Box","description":"Compact lunch box with thermal lining.","price":"18.00"},{"id":10,"sku":"ST-010","name":"Wireless Mouse","description":"Compact wireless mouse with USB receiver.","price":"21.99"}]
+__HTTP__200
+__TIME__0.018529
+=== PRUEBA 02 (CORRECCION) - RESEÑAS CON SKU REAL ===
+Fecha: 2026-11-30 01:11:19
+SKU seleccionado: ST-001
+--- GET http://localhost:8080/api/products/ST-001/reviews ---
+{"sku":"ST-001","reviews":[{"comment":"Sturdy and convenient for grocery shopping.","createdAt":"2025-01-15T12:00:00.000Z","rating":5,"reviewer":"Alex"}]}
+__HTTP__200
+__TIME__0.027268
+--- POST http://localhost:8080/api/products/ST-001/reviews ---
+BODY: {"reviewer":"QA-Tarea995-20261130","rating":5,"comment":"Prueba funcional migracion 995 - registro identificable"}
+{"id":"6b0d136c2a63594370a67f21","status":"queued","sku":"ST-001","reviewer":"QA-Tarea995-20261130","rating":5,"comment":"Prueba funcional migracion 995 - registro identificable","createdAt":"2026-11-30T06:10:52.106Z"}
+__HTTP__202
+__TIME__0.169323
+--- GET http://localhost:8080/api/products/ST-001/reviews (post-registro) ---
+{"sku":"ST-001","reviews":[{"comment":"Sturdy and convenient for grocery shopping.","createdAt":"2025-01-15T12:00:00.000Z","rating":5,"reviewer":"Alex"}]}
+__HTTP__200
+__TIME__0.011209
+=== PRUEBA 02 (VERIFICACION ASINCRONA WORKER) ===
+Fecha: 2026-11-30 01:11:40
+--- GET http://localhost:8080/api/products/ST-001/reviews (tras 12s) ---
+{"sku":"ST-001","reviews":[{"comment":"Prueba funcional migracion 995 - registro identificable","createdAt":"2026-11-30T06:10:52.106Z","rating":5,"reviewer":"QA-Tarea995-20261130"},{"comment":"Sturdy and convenient for grocery shopping.","createdAt":"2025-01-15T12:00:00.000Z","rating":5,"reviewer":"Alex"}]}
+__HTTP__200
+__TIME__0.012548

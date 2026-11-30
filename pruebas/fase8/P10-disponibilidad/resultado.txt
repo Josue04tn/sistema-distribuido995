@@ -1,0 +1,32 @@
+=== PRUEBA 10 - DISPONIBILIDAD Y RECUPERACION ===
+Fecha: 2026-11-30 01:40:31
+Pod worker seleccionado: catalog-worker-55c98cd89c-n9q8x (unico, asincrono; no es base de datos)
+--- eliminar worker y sondear servicio cada 2 s ---
+pod "catalog-worker-55c98cd89c-n9q8x" deleted from store-catalog namespace
+t=2s HTTP=200 worker_estado=ContainerCreating,Terminating
+t=4s HTTP=200 worker_estado=ContainerCreating,Error
+t=6s HTTP=200 worker_estado=ErrImagePull
+t=8s HTTP=200 worker_estado=ErrImagePull
+t=10s HTTP=200 worker_estado=ErrImagePull
+t=12s HTTP=200 worker_estado=ErrImagePull
+t=14s HTTP=200 worker_estado=ErrImagePull
+t=16s HTTP=200 worker_estado=ImagePullBackOff
+t=18s HTTP=200 worker_estado=ImagePullBackOff
+t=20s HTTP=200 worker_estado=ImagePullBackOff
+t=22s HTTP=200 worker_estado=ImagePullBackOff
+t=24s HTTP=200 worker_estado=ImagePullBackOff
+--- pod web en ErrImagePull (no eliminado aún) ---
+web-968b7f986-fsmfs                            1/1   Running            10 (3h47m ago)   5h4m
+--- statefulsets sin modificacion ---
+catalog-rabbitmq-server   1/1   5h5m
+catalog-redis             1/1   4h48m
+catalog-redis-s           3/3   4h48m
+mariadb-galera            1/1   5h8m
+maxscale-galera           1/1   5h7m
+mongodb-rs                1/1   5h7m
+mongodb-rs-arb            0/0   5h7m
+=== RESTAURACION TRAS PRUEBA 10 ===
+Los pods recreados en el agente quedaron en ErrImagePull/ImagePullBackOff por 403 de GHCR.
+Accion: kubectl cordon k3d-store-lite-agent-0; eliminar worker caido; esperar a Running en servidor; uncordon.
+Resultado: catalog-worker-55c98cd89c-b4xdj 1/1 Running en k3d-store-lite-server-0.
+Web quedo con 1 pod Running en servidor. HTTP /healthz -> 200.

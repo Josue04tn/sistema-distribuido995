@@ -15,17 +15,18 @@ spec:
         namespace: flux-system
   values:
     redisReplication:
-      # Lite profile: one data node. Sentinel keeps 3 voters but they are tiny.
+      # Nano/Lite profile: one data node. Sentinel keeps 3 tiny voters.
       clusterSize: 1
       redisSecret:
         secretName: catalog-redis-auth
         secretKey: redis-password
       resources:
         requests:
-          cpu: 25m
-          memory: 64Mi
+          cpu: 10m
+          memory: 32Mi
         limits:
-          memory: 96Mi
+          cpu: 50m
+          memory: 48Mi
       podLabels:
         platform/data: "true"
     topologySpreadConstraints:
@@ -47,10 +48,11 @@ spec:
         secretKey: sentinel-password
       resources:
         requests:
-          cpu: 25m
-          memory: 32Mi
+          cpu: 10m
+          memory: 16Mi
         limits:
-          memory: 48Mi
+          cpu: 30m
+          memory: 24Mi
       podLabels:
         platform/data: "true"
       topologySpreadConstraints:

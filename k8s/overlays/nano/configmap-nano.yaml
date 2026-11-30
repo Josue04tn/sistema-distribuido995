@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: application-config
+data:
+  DEPLOYMENT_ENVIRONMENT: "nano"
+  # LGTM is suspended in nano; keep OTLP wired but make logs exporter silent.
+  OTEL_LOGS_EXPORTER: "none"

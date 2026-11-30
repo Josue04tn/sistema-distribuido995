@@ -27,7 +27,7 @@ spec:
       scramCredentialsSecretName: catalog-mongo-scram
 
   additionalMongodConfig:
-    storage.wiredTiger.engineConfig.cacheSizeGB: 0.25
+    storage.wiredTiger.engineConfig.cacheSizeGB: 0.12
 
   statefulSet:
     spec:
@@ -40,19 +40,19 @@ spec:
             - name: mongod
               resources:
                 requests:
-                  cpu: 100m
-                  memory: 256Mi
+                  cpu: 50m
+                  memory: 128Mi
                 limits:
-                  cpu: 300m
-                  memory: 320Mi
+                  cpu: 150m
+                  memory: 192Mi
             - name: mongodb-agent
               resources:
                 requests:
-                  cpu: 25m
-                  memory: 64Mi
+                  cpu: 10m
+                  memory: 32Mi
                 limits:
-                  cpu: 100m
-                  memory: 96Mi
+                  cpu: 50m
+                  memory: 48Mi
       volumeClaimTemplates:
         - metadata:
             name: data-volume

@@ -6,16 +6,17 @@ has code, manifests and documentation in this repository. Items marked `[ ]`
 require execution on the user's machine or in a live cluster, not a missing
 design artifact.
 
-Default target: the memory-optimized **`lite`** profile (single-node K3s/k3d in
-Docker, 6 GB total machine RAM including Windows and Docker). The full **HA**
-profile (3 K3s nodes, replicated data, Longhorn, MetalLB, ACME TLS and Kyverno)
-is kept for larger hardware. See [docs/PROFILES.md](./docs/PROFILES.md).
+Default target: the memory-optimized **`nano`** profile (single-node K3s/k3d in
+Docker, **4 GB total machine RAM** including Windows and Docker). The `lite`
+profile (6 GB) and the full **HA** profile (3 K3s nodes, replicated data,
+Longhorn, MetalLB, ACME TLS and Kyverno) are kept for larger hardware. See
+[docs/PROFILES.md](./docs/PROFILES.md).
 
 ## Technology decisions
 
 | Area | Choice | Rationale |
 |------|--------|-----------|
-| Cluster | **K3s**; default 1-node k3d for `lite`, 3-node embedded-etcd for HA | Fits 6 GB total RAM while preserving a real HA path |
+| Cluster | **K3s**; default 1-node k3d for `nano`, 3-node embedded-etcd for HA | Fits the 4 GB RAM limit while preserving a real HA path |
 | IaC | **Terraform** (OpenTofu-compatible syntax) | Modules for libvirt/K3s, k3d, Flux bootstrap, storage and network |
 | GitOps | **FluxCD** | Pull-based reconciliation with dependency ordering and image automation |
 | CI/CD | **GitHub Actions** | Repository already lives on GitHub; OIDC/`GITHUB_TOKEN` avoids long-lived credentials |
@@ -30,11 +31,11 @@ flowchart LR
     gh[GitHub repo] -->|push / PR| gha[GitHub Actions<br/>test, build, scan, sign]
     gha --> reg[(GHCR)]
     gha -->|Flux image automation| gitops[GitOps manifests]
-    tf[Terraform] -->|lite k3d / HA libvirt + K3s| k3s
+    tf[Terraform] -->|nano/lite k3d / HA libvirt + K3s| k3s
     flux[FluxCD] -->|reconciles| k3s
     gitops --> flux
 
-    subgraph k3s["K3s cluster: 1 node in lite, 3 in HA"]
+    subgraph k3s["K3s cluster: 1 node in nano/lite, 3 in HA"]
         ing[Traefik Ingress + TLS] --> web[Nginx Deployment]
         ing --> api[API Deployment]
         ing -->|/otlp| otel[OTel Collector]
@@ -80,6 +81,8 @@ and [docs/QUEUES.md](./docs/QUEUES.md).
 ### Phase 1 – IaC with Terraform
 - [x] `infra/terraform/` modules: `network`, `k3s-nodes`, `flux-bootstrap`,
   `storage`, and the new `k3d-cluster` module for the 6 GB lite profile.
+- [x] Nano root in `infra/terraform/envs/nano` (1 k3d server, 0 agents, API port
+  disabled, local state) and Flux stage in `infra/terraform/envs/nano-flux`.
 - [x] Lite root in `infra/terraform/envs/lite` (1 k3d server, 0 agents, local
   state) and Flux stage in `infra/terraform/envs/lite-flux`.
 - [x] HA roots in `infra/terraform/envs/{dev,prod}` with 3 libvirt nodes,
@@ -88,15 +91,18 @@ and [docs/QUEUES.md](./docs/QUEUES.md).
 - [x] `terraform fmt`, `validate`, `tflint` and `checkov` wired into
   [.github/workflows/terraform.yml](./.github/workflows/terraform.yml); plan is
   commented on PRs and apply is gated by manual approval on `main`.
-- [ ] Run `terraform apply` on the user's machine (lite by default, HA only on
+- [x] All requests/limits reduced ~40-50% across data tier, apps, collector and
+  operators so total pod requests are ~1.3 Gi (fits 4 GB host RAM).
+- [ ] Run `terraform apply` on the user's machine (nano by default, HA only on
   larger hardware). No cloud/VM resources were created from this repository.
 
 ### Phase 2 – Kubernetes workloads
-- [x] Kustomize base and overlays live in `k8s/base`, `k8s/overlays/dev` (lite)
-  and `k8s/overlays/prod` (HA): web, API, worker, ConfigMap, Services, Ingress,
-  Certificate and the `k8s/init` schema Job.
+- [x] Kustomize base and overlays live in `k8s/base`, `k8s/overlays/nano` (4 GB),
+  `k8s/overlays/dev` (lite) and `k8s/overlays/prod` (HA): web, API, worker,
+  ConfigMap, Services, Ingress, Certificate and the `k8s/init` schema Job.
 - [x] Traefik Ingress replaces HAProxy/Keepalived. MetalLB is defined for HA and
-  suspended in lite; TLS is cert-manager based.
+  suspended in nano/lite; TLS is cert-manager based in dev/prod, while nano
+  serves plain HTTP because cert-manager is suspended there.
 - [x] Resource requests/limits, liveness/readiness probes, HPAs,
   PodDisruptionBudgets and topology spread constraints in `k8s/base`.
 - [x] Data tier under `infrastructure/{mariadb,mongodb,redis,rabbitmq}/cluster`
@@ -135,9 +141,11 @@ and [docs/QUEUES.md](./docs/QUEUES.md).
   `main`/`release` are configured.
 
 ### Phase 5 – GitOps with FluxCD
-- [x] `clusters/dev` tracks `main`; `clusters/prod` tracks `release`.
-- [x] `clusters/{dev,prod}/platform.yaml` dependency chain: namespace →
+- [x] `clusters/nano` tracks `main` (4 GB default); `clusters/dev` tracks
+  `main`; `clusters/prod` tracks `release`.
+- [x] `clusters/{nano,dev,prod}/platform.yaml` dependency chain: namespace →
   operators → data → `store-catalog-init` → queues → apps → observability/security.
+  Nano declares but suspends MetalLB, cert-manager, LGTM, Wazuh and Kyverno.
 - [x] ImageRepository/ImagePolicy/ImageUpdateAutomation in
   `clusters/{dev,prod}/image-automation`.
 - [x] Flux Provider/Alert notification wiring in
@@ -150,7 +158,9 @@ and [docs/QUEUES.md](./docs/QUEUES.md).
 
 ### Phase 6 – Observability (OpenTelemetry + LGTM)
 - [x] Loki, Tempo, Mimir and Grafana manifests in
-  `infrastructure/observability/lgtm`, sized for lite with HA overlay values.
+  `infrastructure/observability/lgtm`, sized for lite/HA. The full LGTM stack is
+  suspended in the 4 GB nano profile; the OTel Collector stays active so traces
+  remain exportable and the wiring is testable.
 - [x] API/worker NodeSDK auto-instrumentation in
   `application/instrumentation.cjs` and `worker/instrumentation.cjs`;
   `traceparent` continues through Nginx and RabbitMQ.
@@ -169,7 +179,11 @@ and [docs/QUEUES.md](./docs/QUEUES.md).
 ### Phase 7 – Security
 - [x] Wazuh manager, agent-config (FIM/rootcheck/vulnerability detector), agents
   DaemonSet, Loki alert forwarding and kube-bench Job in
-  `infrastructure/security/wazuh`.
+  `infrastructure/security/wazuh`. Wazuh is suspended in the 4 GB nano profile.
+
+- [x] Pod Security Admission labels, non-root containers, read-only root files,
+  dropped capabilities and seccomp profiles remain active in all profiles,
+  including nano (Kubernetes-native controls with no extra pods).
 - [x] Kubernetes audit log ingestion path documented and mounted into the
   Wazuh forwarder.
 - [x] Pod Security Admission labels, non-root containers, read-only root files,
@@ -199,10 +213,10 @@ and [docs/QUEUES.md](./docs/QUEUES.md).
 ## Proposed repository layout
 
 ```text
-infra/terraform/{modules,envs/lite,envs/lite-flux,envs/dev,envs/dev-flux,envs/prod}
-k8s/{base,init,overlays/dev,overlays/prod}       # stateless app manifests
+infra/terraform/{modules,envs/nano,envs/nano-flux,envs/lite,envs/lite-flux,envs/dev,envs/dev-flux,envs/prod}
+k8s/{base,init,overlays/nano,overlays/dev,overlays/prod}  # stateless app manifests
 infrastructure/{namespace,mariadb,mongodb,redis,rabbitmq,observability,security}
-clusters/{dev,prod}/                              # Flux entrypoints and automation
+clusters/{nano,dev,prod}/                          # Flux entrypoints and automation
 application/ worker/ web/ web/telemetry/          # app, queue consumer, browser OTel
 .github/workflows/{ci.yml,release.yml,terraform.yml}
 scripts/{validate,lite-up,backup,restore,chaos}.sh
@@ -212,7 +226,7 @@ nagios/kubernetes.cfg
 
 ## Suggested order
 
-1. Phase 0 and 1: images, Terraform and the lite/HA decision.
+1. Phase 0 and 1: images, Terraform and the nano/lite/HA decision.
 2. Phase 5 bootstrap: Flux becomes the reconciliation path.
 3. Phase 2: stateless apps, then the data tier and the init Job.
 4. Phase 4: CI/CD alongside the workloads.
@@ -224,7 +238,10 @@ nagios/kubernetes.cfg
 ## Validation status
 
 Static validation performed in this repository: `node --check`, `node --test`,
-JSON parsing, `kubectl kustomize` on every Kustomize entrypoint and
-`scripts/validate.sh`. Terraform, Helm, Flux, kubeconform and container image
-scans run in CI. **No live K3s/k3d cluster, Flux reconciliation or Terraform
-apply was executed here**; those steps remain pending on the user's machine.
+JSON parsing, `kubectl kustomize` on every Kustomize entrypoint (including the
+new `k8s/overlays/nano` and `clusters/nano`) and `scripts/validate.sh`. Terraform,
+Helm, Flux, kubeconform and container image scans run in CI. The nano profile
+pod budget is ~1.3 Gi requests / ~1.9 Gi limits, leaving headroom under the
+4 GB host limit after the K3s node itself. **No live K3s/k3d cluster, Flux
+reconciliation or Terraform apply was executed here**; those steps remain
+pending on the user's machine.

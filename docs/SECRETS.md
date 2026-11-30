@@ -23,6 +23,11 @@ Además, los Deployments referencian `ghcr-secret` en `store-catalog` para el
 pull de imágenes; debe gestionarse fuera del repositorio. Los manifiestos
 públicos solo contienen `secretKeyRef`, nunca valores.
 
+El perfil `nano` (4 GB) consume los mismos secretos que `lite`/`ha`; la única
+diferencia es que no necesita `grafana-admin` ni `store-ingress-auth` porque
+LGTM y el middleware de basic-auth están suspendidos. Los secretos de datos y
+`ghcr-secret` siguen siendo obligatorios para que los pods arranquen.
+
 ## Flujo recomendado
 
 ```sh

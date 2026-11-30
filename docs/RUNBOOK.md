@@ -8,6 +8,8 @@ directo salvo en la verificación inicial de un secreto.
 
 ```sh
 # Validación estática antes de cualquier cambio
+kubectl kustomize k8s/overlays/nano > /dev/null
+kubectl kustomize clusters/nano > /dev/null
 kubectl kustomize k8s/overlays/dev > /dev/null
 kubectl kustomize k8s/overlays/prod > /dev/null
 
@@ -21,10 +23,12 @@ flux reconcile kustomization store-catalog --with-source
 ```
 
 Orden de dependencias: `namespace → operadores → datos → colas → aplicaciones →
-observabilidad/seguridad`, según [`clusters/dev/platform.yaml`](../clusters/dev/platform.yaml)
-o [`clusters/prod/platform.yaml`](../clusters/prod/platform.yaml). Comprobar
+observabilidad/seguridad`, según [`clusters/nano/platform.yaml`](../clusters/nano/platform.yaml),
+[`clusters/dev/platform.yaml`](../clusters/dev/platform.yaml) o
+[`clusters/prod/platform.yaml`](../clusters/prod/platform.yaml). Comprobar
 primero los CR de datos y el Job `rabbitmq-topology` antes de esperar que la API
-esté Ready.
+esté Ready. En `nano`, los Kustomizations suspendidos (MetalLB, cert-manager,
+LGTM, Wazuh, supply-chain) aparecen con `SUSPENDED=True` y es lo esperado.
 
 ## 2. Rollback
 
@@ -46,7 +50,7 @@ sincronizar la configuración.
 |---|---|
 | Pod stateless caído | Kubernetes lo recrea; revisar `kubectl -n store-catalog get pods -o wide` y eventos |
 | Nodo caído en `ha` | Comprobar `kubectl get nodes -o wide`; los pods se reprograman y Longhorn mantiene los volúmenes |
-| Nodo caído en `lite` | No hay HA: recuperar el nodo K3s/k3d y restaurar volúmenes `local-path` desde backup |
+| Nodo caído en `nano`/`lite` | No hay HA: recuperar el nodo K3s/k3d y restaurar volúmenes `local-path` desde backup |
 | Broker RabbitMQ caído | Las colas quorum mantienen el mensaje; esperar a que el operador restaure réplicas |
 
 ```sh

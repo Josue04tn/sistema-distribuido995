@@ -6,6 +6,13 @@ El colector se despliega en el namespace `observability` mediante
 y los backends mediante
 [`infrastructure/observability/lgtm`](../infrastructure/observability/lgtm).
 
+**Perfil `nano` (4 GB, por defecto):** el colector OTel permanece activo, pero
+los backends LGTM están suspendidos para ahorrar ~600 Mi. Las señales se
+exportan y pueden verificarse en los logs del colector (`stdout`), y el stack
+completo se activa cambiando `suspend: false` en el Kustomization `lgtm` de
+[`clusters/nano/platform.yaml`](../clusters/nano/platform.yaml) en equipos con
+más RAM. La cadena Fase 6 queda así cableada y comprobable incluso en 4 GB.
+
 ## Flujo de señales
 
 | Señal | Origen | Transporte | Destino |

@@ -1,0 +1,31 @@
+# Flux notifications. The 6 GB profile suspends them until a webhook Secret
+# exists; clusters/prod enables them. See docs/SECRETS.md.
+apiVersion: notification.toolkit.fluxcd.io/v1
+kind: Provider
+metadata:
+  name: slack
+  namespace: flux-system
+spec:
+  suspend: true
+  type: slack
+  address: https://hooks.slack.com/services/REPLACE_ME
+  secretRef:
+    name: slack-webhook-url
+---
+apiVersion: notification.toolkit.fluxcd.io/v1
+kind: Alert
+metadata:
+  name: flux-failures
+  namespace: flux-system
+spec:
+  suspend: true
+  providerRef:
+    name: slack
+  eventSeverity: error
+  eventSources:
+    - kind: Kustomization
+      name: "*"
+    - kind: HelmRelease
+      name: "*"
+    - kind: ImageUpdateAutomation
+      name: "*"

@@ -108,6 +108,7 @@ json_files=(
 kustomize_dirs=(
   k8s/base
   k8s/init
+  k8s/overlays/nano
   k8s/overlays/dev
   k8s/overlays/prod
   infrastructure/namespace
@@ -138,6 +139,10 @@ kustomize_dirs=(
   infrastructure/security/cert-manager/issuer/prod
   infrastructure/security/wazuh
   infrastructure/security/supply-chain
+  clusters/nano
+  clusters/nano/flux-system
+  clusters/nano/image-automation
+  clusters/nano/notifications
   clusters/dev
   clusters/dev/flux-system
   clusters/dev/image-automation

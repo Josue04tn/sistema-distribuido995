@@ -1,0 +1,51 @@
+# 4 GB nano profile: single-node K3s/k3d, no TLS issuer, no HPA/PDB controllers.
+# This overlay reuses the hardened base and only removes/parches what does not
+# make sense on a memory-constrained single node.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: store-catalog
+resources:
+  - ../../base
+patches:
+  # cert-manager is suspended in nano: serve plain HTTP through Traefik.
+  - path: ingress-nano.yaml
+  # Basic-auth secret and rate-limit middlewares are HA/hardened-profile only.
+  - path: middlewares-nano.yaml
+  # HPA and PDB need controller loops that add pressure on 4 GB; 1 replica is fixed.
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: web
+    patch: |
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: web
+      $patch: delete
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: application
+    patch: |
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: application
+      $patch: delete
+  - target:
+      kind: PodDisruptionBudget
+      name: web
+    patch: |
+      apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata:
+        name: web
+      $patch: delete
+  - target:
+      kind: PodDisruptionBudget
+      name: application
+    patch: |
+      apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata:
+        name: application
+      $patch: delete
+  - path: configmap-nano.yaml

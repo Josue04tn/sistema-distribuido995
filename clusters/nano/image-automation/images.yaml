@@ -1,0 +1,90 @@
+apiVersion: image.toolkit.fluxcd.io/v1beta2
+kind: ImageRepository
+metadata:
+  name: store-api
+  namespace: flux-system
+spec:
+  interval: 5m
+  image: ghcr.io/josue04tn/store-catalog-api
+---
+apiVersion: image.toolkit.fluxcd.io/v1beta2
+kind: ImagePolicy
+metadata:
+  name: store-api
+  namespace: flux-system
+spec:
+  interval: 5m
+  imageRepositoryRef:
+    name: store-api
+  policy:
+    semver:
+      range: ">=1.0.0"
+---
+apiVersion: image.toolkit.fluxcd.io/v1beta2
+kind: ImageRepository
+metadata:
+  name: store-web
+  namespace: flux-system
+spec:
+  interval: 5m
+  image: ghcr.io/josue04tn/store-catalog-web
+---
+apiVersion: image.toolkit.fluxcd.io/v1beta2
+kind: ImagePolicy
+metadata:
+  name: store-web
+  namespace: flux-system
+spec:
+  interval: 5m
+  imageRepositoryRef:
+    name: store-web
+  policy:
+    semver:
+      range: ">=1.0.0"
+---
+apiVersion: image.toolkit.fluxcd.io/v1beta2
+kind: ImageRepository
+metadata:
+  name: store-worker
+  namespace: flux-system
+spec:
+  interval: 5m
+  image: ghcr.io/josue04tn/store-catalog-worker
+---
+apiVersion: image.toolkit.fluxcd.io/v1beta2
+kind: ImagePolicy
+metadata:
+  name: store-worker
+  namespace: flux-system
+spec:
+  interval: 5m
+  imageRepositoryRef:
+    name: store-worker
+  policy:
+    semver:
+      range: ">=1.0.0"
+---
+apiVersion: image.toolkit.fluxcd.io/v1beta2
+kind: ImageUpdateAutomation
+metadata:
+  name: store-images
+  namespace: flux-system
+spec:
+  interval: 10m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  git:
+    checkout:
+      ref:
+        branch: main
+      secretRef:
+        name: flux-system
+    commit:
+      author:
+        email: fluxcd@example.com
+        name: fluxcd
+      messageTemplate: "chore(image): update {{range .Updated.Images}}{{println .}}{{end}}"
+  update:
+    path: ./k8s/base
+    strategy: Setters

@@ -1,7 +1,7 @@
 # Wazuh agents as a DaemonSet: host-level FIM/rootcheck and log collection.
 # Agents are lightweight; they report to the in-cluster manager and alerts are
 # forwarded to Loki/Grafana, so no OpenSearch indexer is needed in the 6 GB
-# profile.
+# 4 GB nano profile.
 apiVersion: apps/v1
 kind: DaemonSet
 metadata:
@@ -42,11 +42,11 @@ spec:
                 - ALL
           resources:
             requests:
-              cpu: 25m
-              memory: 64Mi
+              cpu: 10m
+              memory: 32Mi
             limits:
-              cpu: 150m
-              memory: 96Mi
+              cpu: 50m
+              memory: 48Mi
       volumes:
         - name: host
           hostPath:

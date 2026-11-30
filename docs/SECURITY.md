@@ -7,14 +7,18 @@ gestionan como se describe en [SECRETS.md](./SECRETS.md).
 
 | Área | Control implementado | Perfil |
 |---|---|---|
-| Pod Security Admission | `store-catalog` y `security` con `baseline` en `enforce` y `restricted` en `audit`/`warn`; pods stateless con `runAsNonRoot`, `readOnlyRootFilesystem`, `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]` y `seccompProfile: RuntimeDefault` | ambos |
-| Red | `default-deny-ingress` y políticas explícitas web → API → datos/DNS/OTLP en [`network-policies.yaml`](../k8s/base/network-policies.yaml) | ambos |
-| Borde | Traefik con middleware `store-auth` (basic-auth, secreto `store-ingress-auth`) y `store-ratelimit` (`average: 20`, `burst: 40`) en [`middlewares.yaml`](../k8s/base/middlewares.yaml) | ambos |
-| TLS | cert-manager crea `store-catalog-tls`; issuer self-signed en `lite`, ACME en `ha` | ambos |
-| Datos | Usuario MariaDB least-privilege creado por [`application/init-db.js`](../application/init-db.js) cuando `DB_CREATE_APP_USER=true` (`SELECT/INSERT/UPDATE/DELETE` sobre `store.*`); usuario `catalog_mongo` con rol `readWrite` sobre `store`; Redis con `redis-password` y `sentinel-password` | ambos |
-| IDS | Wazuh manager + agentes DaemonSet, FIM/rootcheck y reenvío de alertas a Loki en [`infrastructure/security/wazuh`](../infrastructure/security/wazuh) | ambos |
-| Benchmark | Job `kube-bench` para K3s en [`kube-bench.yaml`](../infrastructure/security/wazuh/kube-bench.yaml) | ambos |
-| Cadena de suministro | Trivy, cosign y SBOM en CI/CD; política Kyverno `verifyImages` en [`kyverno-policy.yaml`](../infrastructure/security/supply-chain/kyverno-policy.yaml); Dependabot | Kyverno en `ha`, suspendido en `lite` |
+| Pod Security Admission | `store-catalog` y `security` con `baseline` en `enforce` y `restricted` en `audit`/`warn`; pods stateless con `runAsNonRoot`, `readOnlyRootFilesystem`, `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]` y `seccompProfile: RuntimeDefault` | todos |
+| Red | `default-deny-ingress` y políticas explícitas web → API → datos/DNS/OTLP en [`network-policies.yaml`](../k8s/base/network-policies.yaml) | todos |
+| Borde | Traefik con middleware `store-auth` (basic-auth, secreto `store-ingress-auth`) y `store-ratelimit` (`average: 20`, `burst: 40`) en [`middlewares.yaml`](../k8s/base/middlewares.yaml) | `lite`/`ha`; en `nano` solo OTLP StripPrefix (HTTP plano) |
+| TLS | cert-manager crea `store-catalog-tls`; issuer self-signed en `lite`, ACME en `ha` | `lite`/`ha`; suspendido en `nano` |
+| Datos | Usuario MariaDB least-privilege creado por [`application/init-db.js`](../application/init-db.js) cuando `DB_CREATE_APP_USER=true` (`SELECT/INSERT/UPDATE/DELETE` sobre `store.*`); usuario `catalog_mongo` con rol `readWrite` sobre `store`; Redis con `redis-password` y `sentinel-password` | todos |
+| IDS | Wazuh manager + agentes DaemonSet, FIM/rootcheck y reenvío de alertas a Loki en [`infrastructure/security/wazuh`](../infrastructure/security/wazuh) | `lite`/`ha`; suspendido en `nano` |
+| Benchmark | Job `kube-bench` para K3s en [`kube-bench.yaml`](../infrastructure/security/wazuh/kube-bench.yaml) | `lite`/`ha`; suspendido en `nano` |
+| Cadena de suministro | Trivy, cosign y SBOM en CI/CD; política Kyverno `verifyImages` en [`kyverno-policy.yaml`](../infrastructure/security/supply-chain/kyverno-policy.yaml); Dependabot | Kyverno en `ha`, suspendido en `nano`/`lite` |
+
+En `nano` los controles nativos de Kubernetes (PSA, NetworkPolicies, usuarios
+least-privilege y secretos SOPS) siguen activos sin coste de pods adicionales;
+Wazuh, kube-bench, TLS y Kyverno se suspend explícitamente para caber en 4 GB.
 
 Los flujos consolidados son `.github/workflows/{ci.yml,release.yml,terraform.yml}`:
 validan manifiestos y Terraform en PR, publican y firman imágenes desde `main`,

@@ -9,7 +9,7 @@ registra pruebas en un clúster real**.
 | Fase | Acción | Compuerta para avanzar |
 |---|---|---|
 | 0. Preparación | Validar manifiestos, secretos SOPS/age, imágenes firmadas y SLO definidos | `kubectl kustomize` limpio en `dev` y `prod`; secretos presentes |
-| 1. Paralelo | Ejecutar Compose y K3s (`lite`) a la vez; comparar `/api/products/cheapest` y reseñas | Misma respuesta funcional en ambos caminos |
+| 1. Paralelo | Ejecutar Compose y K3s (`nano`) a la vez; comparar `/api/products/cheapest` y reseñas | Misma respuesta funcional en ambos caminos |
 | 2. DNS | Desplazar pesos 5 % → 25 % → 50 % → 100 % hacia el ingress | Sin cambio en tasa de error ni p95 entre escalones |
 | 3. SLO | Observar RED, 5xx, p95, profundidad de colas y DLQ en Grafana | 5xx < 5 %, p95 dentro del objetivo, DLQ sin mensajes nuevos |
 | 4. Respaldo | Verificar backup/restore de MariaDB, MongoDB y `definitions.json` de RabbitMQ | Restauración correcta en entorno aislado |
@@ -65,7 +65,7 @@ Para MariaDB y MongoDB, seguir el procedimiento de
 1. Matar un pod `web`, `application` y `catalog-worker`; verificar recreación y
    continuidad de trazas.
 2. En `ha`, apagar un nodo y comprobar reprogramación y volúmenes Longhorn. En
-   `lite`, documentar que no existe HA de nodo.
+   `nano`/`lite`, documentar que no existe HA de nodo.
 3. Solo tras superar las compuertas, quitar HAProxy/Keepalived del camino
    productivo; Compose puede conservarlos para desarrollo local.
 

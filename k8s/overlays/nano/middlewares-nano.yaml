@@ -1,0 +1,19 @@
+# Nano profile keeps only the OTLP StripPrefix middleware. Basic auth and
+# rate limiting are enabled in dev/prod where cert-manager and more RAM exist.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: store-ratelimit
+$patch: delete
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: store-auth
+$patch: delete
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: store-otlp-ratelimit
+$patch: delete

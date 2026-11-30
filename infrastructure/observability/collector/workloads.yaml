@@ -74,11 +74,11 @@ spec:
                 - ALL
           resources:
             requests:
-              cpu: 50m
-              memory: 96Mi
+              cpu: 25m
+              memory: 64Mi
             limits:
-              cpu: 200m
-              memory: 192Mi
+              cpu: 100m
+              memory: 96Mi
           readinessProbe:
             httpGet:
               path: /
@@ -157,11 +157,11 @@ spec:
                 - ALL
           resources:
             requests:
-              cpu: 25m
-              memory: 32Mi
+              cpu: 15m
+              memory: 24Mi
             limits:
-              cpu: 100m
-              memory: 64Mi
+              cpu: 50m
+              memory: 40Mi
           readinessProbe:
             httpGet:
               path: /

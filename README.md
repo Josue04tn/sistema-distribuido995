@@ -62,7 +62,8 @@ conserva por compatibilidad junto a las trazas OpenTelemetry.
 
 | Perfil | Uso | Clúster | RAM total | Configuración |
 |---|---|---|---|---|
-| `lite` (por defecto) | Pruebas en equipo reducido | K3s/k3d de un nodo dentro de Docker, incluye Windows/Docker en el presupuesto | 6 GB | [`k8s/overlays/dev`](./k8s/overlays/dev), [`clusters/dev`](./clusters/dev) |
+| `nano` (por defecto) | Equipo con 4 GB de RAM | K3s/k3d de un nodo; LGTM, Wazuh, cert-manager TLS, MetalLB y Kyverno suspendidos; OTel collector activo | 4 GB | [`k8s/overlays/nano`](./k8s/overlays/nano), [`clusters/nano`](./clusters/nano) |
+| `lite` | Pruebas en equipo reducido | K3s/k3d de un nodo dentro de Docker, incluye Windows/Docker en el presupuesto | 6 GB | [`k8s/overlays/dev`](./k8s/overlays/dev), [`clusters/dev`](./clusters/dev) |
 | `ha` | Hardware real | 3 nodos K3s con Terraform/libvirt, Longhorn, MetalLB, ACME y Kyverno | ≥16 GB | [`k8s/overlays/prod`](./k8s/overlays/prod), [`clusters/prod`](./clusters/prod) |
 
 Detalles en [PROFILES.md](./docs/PROFILES.md).
@@ -71,11 +72,11 @@ Detalles en [PROFILES.md](./docs/PROFILES.md).
 
 | Ruta | Contenido |
 |---|---|
-| `k8s/base`, `k8s/overlays/{dev,prod}` | Manifiestos de la aplicación (web, API, worker, ingress, HPA, PDB y NetworkPolicies) |
+| `k8s/base`, `k8s/overlays/{nano,dev,prod}` | Manifiestos de la aplicación (web, API, worker, ingress, HPA, PDB y NetworkPolicies) |
 | `infrastructure/{namespace,mariadb,mongodb,redis,rabbitmq,observability,security}` | Infraestructura de clúster: operadores, datos, colas, telemetría y seguridad |
-| `clusters/{dev,prod}` | Entrypoints de Flux, image automation y notificaciones |
+| `clusters/{nano,dev,prod}` | Entrypoints de Flux, image automation y notificaciones |
 | `application`, `worker`, `web` | API, consumidor de colas y frontend, con arranque OpenTelemetry |
-| `infra/terraform/envs/{lite,dev,prod}` | Entornos Terraform para los perfiles |
+| `infra/terraform/envs/{nano,nano-flux,lite,lite-flux,dev,prod}` | Entornos Terraform para los perfiles |
 | `.github/workflows/{ci.yml,release.yml,terraform.yml}` | CI/CD: pruebas/escaneo, publicación firmada y Terraform |
 | `scripts/`, `nagios/` | Validación, arranque lite, backup/restore, caos y checks externos |
 | `docs/` | Runbooks y guías de la migración |
@@ -83,6 +84,8 @@ Detalles en [PROFILES.md](./docs/PROFILES.md).
 ## Validación estática
 
 ```sh
+kubectl kustomize k8s/overlays/nano > /dev/null
+kubectl kustomize clusters/nano > /dev/null
 kubectl kustomize k8s/overlays/dev > /dev/null
 kubectl kustomize k8s/overlays/prod > /dev/null
 ```
@@ -94,7 +97,7 @@ repositorio; la aplicación queda pendiente en la máquina del usuario.
 
 | Guía | Contenido |
 |---|---|
-| [PROFILES.md](./docs/PROFILES.md) | Perfiles `lite` y `ha`, tamaños y rutas |
+| [PROFILES.md](./docs/PROFILES.md) | Perfiles `nano`, `lite` y `ha`, tamaños y rutas |
 | [SECRETS.md](./docs/SECRETS.md) | Secretos SOPS/age y sus claves |
 | [QUEUES.md](./docs/QUEUES.md) | RabbitMQ, colas, DLQ y caché |
 | [OBSERVABILITY.md](./docs/OBSERVABILITY.md) | OTel, LGTM, dashboards y alertas |

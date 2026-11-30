@@ -8,7 +8,9 @@ usuario. Docker Compose permanece como entorno local.
 ## 1. Superar el Compose de un solo host
 
 - [x] Definir el despliegue multi-nodo con Kubernetes en
-  [PROFILES.md](./docs/PROFILES.md), `k8s/base` y `clusters/{dev,prod}`.
+  [PROFILES.md](./docs/PROFILES.md), `k8s/base` y
+  `clusters/{nano,dev,prod}`. El perfil `nano` es el predeterminado para 4 GB
+  de RAM.
 - [x] Enrutar el tráfico externo mediante ingress y TLS en
   [`k8s/base/ingress.yaml`](./k8s/base/ingress.yaml) y
   [SECURITY.md](./docs/SECURITY.md).

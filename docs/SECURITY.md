@@ -49,10 +49,18 @@ cosign verify ghcr.io/josue04tn/store-catalog-api:sha-<commit> \
 
 - `npm audit` informa **5 vulnerabilidades de severidad moderada**; no se afirma
   que esté limpio. Requieren triaje y actualización controlada de dependencias.
+- Trivy detecta hallazgos **CRITICAL/HIGH** en las imágenes base
+  `node:22-alpine` (~10 HIGH en el runtime de Node/npm) y
+  `nginxinc/nginx-unprivileged:1.28-alpine` (~9 CRITICAL y ~89 HIGH en paquetes
+  Alpine: pcre2, zlib, libtiff, entre otros). El job de CI los **informa con
+  `::warning::` y no bloquea** (`exit-code: 0`) porque las correcciones dependen
+  de nuevas imágenes base publicadas por los mantenedores. Triaje pendiente:
+  actualizar las imágenes base y volver a activar `exit-code: 1` cuando no
+  queden hallazgos.
 - La sustitución completa de la UI heredada `X-Request-Trace` se documenta en
   [OBSERVABILITY.md](./OBSERVABILITY.md).
-- La ejecución de kube-bench, Trivy, cosign y los escenarios de caos queda
-  pendiente en el clúster del usuario.
+- La ejecución de kube-bench, cosign y los escenarios de caos queda pendiente en
+  el clúster del usuario.
 
 ## Estado
 

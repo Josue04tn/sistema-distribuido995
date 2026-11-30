@@ -24,7 +24,7 @@ Optional configuration:
   CLUSTER_NAME=store-lite       k3d cluster name
   KUBECONFIG_PATH=.kube/store-lite
   MIN_FREE_MB=4096              refuse to start below this free RAM
-  EXPOSE_PORTS=yes              map host 8080->80 and 4318->4318 (default: no)
+  EXPOSE_PORTS=yes              map host 8080->80, 8443->443 and 4318->4318 (default: no)
   KUBE_CONTEXT=...              optional kubectl context for the fallback apply
 
 Options:
@@ -129,9 +129,13 @@ if k3d cluster list --no-headers | awk '{print $1}' | grep -qx "$CLUSTER_NAME"; 
 else
   create_args=(cluster create "$CLUSTER_NAME" --servers 1 --agents 1 --agents-memory 1g --no-lb --wait)
   if [ "$EXPOSE_PORTS" = yes ]; then
-    # With --no-lb, map directly to the single server container.
-    create_args+=(-p '8080:80@server:0' -p '4318:4318@server:0')
-    printf 'INFO: port mappings enabled: host 8080->80, host 4318->4318.\n'
+    # With --no-lb, map directly to the server container.
+    create_args+=(
+      -p '8080:80@server:0:direct'
+      -p '8443:443@server:0:direct'
+      -p '4318:4318@server:0:direct'
+    )
+    printf 'INFO: port mappings enabled: host 8080->80, 8443->443, 4318->4318.\n'
   fi
   k3d "${create_args[@]}"
 fi

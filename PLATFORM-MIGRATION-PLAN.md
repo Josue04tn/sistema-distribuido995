@@ -263,8 +263,13 @@ con salidas de terminal en [`pruebas/fase8/INFORME-FASE8.md`](./pruebas/fase8/IN
 Se observaron 2 nodos `Ready`, 6 HelmReleases en `True`, una reconciliación real
 de Flux, bases y caché respondiendo, colas quorum con replay, HPA escalando y
 restores lógicos en destinos temporales. La afirmación anterior de que no se
-había ejecutado ningún clúster quedó obsoleta. Sí siguen pendientes: `terraform
-apply` (el clúster se levantó con `scripts/lite-up.sh`), Fase 6 (**OMITIDA** por
-decisión del usuario), verificación de firma con cosign por falta de credenciales
-GHCR, corrección del acceso a GHCR en el nodo agente y validación efectiva de
-TLS/basic-auth en el ingress.
+había ejecutado ningún clúster quedó obsoleta. Durante el arranque también se
+verificaron `/healthz`, `/readyz` y `/products/cheapest` con HTTP 200 y el
+acceso al ingress con TLS y basic-auth desde `https://localhost:8443/`.
+Sí siguen pendientes: `terraform apply` (el clúster se levantó con
+`scripts/lite-up.sh`), Fase 6 (**OMITIDA** por decisión del usuario),
+verificación de firma con cosign por falta de credenciales GHCR y la corrección
+del acceso a GHCR en el nodo agente. Con Docker Desktop/WSL en un equipo de
+6 GB, el nodo k3d puede ser matado por presión de memoria: mantén la asignación
+de WSL dentro del presupuesto y cierra aplicaciones innecesarias antes de
+levantar el stack.

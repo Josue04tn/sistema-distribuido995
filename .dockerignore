@@ -1,0 +1,11 @@
+.git
+**/.git
+**/node_modules
+.kube
+backups
+**/backups
+.env
+**/.env
+**/.terraform
+*.tfstate
+*.tfstate.*

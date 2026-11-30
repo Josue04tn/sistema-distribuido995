@@ -26,6 +26,18 @@ spec:
                 name: web
                 port:
                   number: 80
+    # The lite profile is reached through k3d's localhost port mapping, so the
+    # browser must be able to use https://localhost:8443 without a hosts entry.
+    - host: localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  number: 80
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
@@ -46,6 +58,16 @@ spec:
       secretName: store-catalog-tls
   rules:
     - host: store.local
+      http:
+        paths:
+          - path: /otlp
+            pathType: Prefix
+            backend:
+              service:
+                name: otel-collector
+                port:
+                  number: 4318
+    - host: localhost
       http:
         paths:
           - path: /otlp

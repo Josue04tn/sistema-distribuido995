@@ -68,6 +68,13 @@ conserva por compatibilidad junto a las trazas OpenTelemetry.
 
 Detalles en [PROFILES.md](./docs/PROFILES.md).
 
+Con `scripts/lite-up.sh EXPOSE_PORTS=yes`, la tienda del perfil `lite` queda en
+`https://localhost:8443/` (el Ingress admite `store.local` y `localhost`) y el
+OTLP/HTTP del collector en `https://localhost:4318/otlp`. El Ingress usa
+basic-auth local; las credenciales se generan dentro del clúster y se documentan
+en [SECRETS.md](./docs/SECRETS.md), nunca en el repositorio. Grafana se alcanza
+con `kubectl -n observability port-forward svc/grafana 13000:3000`.
+
 ## Mapa del repositorio
 
 | Ruta | Contenido |

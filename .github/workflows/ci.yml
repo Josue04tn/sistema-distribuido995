@@ -1,0 +1,113 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, platform-migration]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  node:
+    name: Node tests and dependency audit
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        directory: [application, worker, web/telemetry]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ matrix.directory }}/package-lock.json
+
+      - name: Install dependencies
+        working-directory: ${{ matrix.directory }}
+        run: npm ci --ignore-scripts
+
+      - name: Run tests
+        working-directory: ${{ matrix.directory }}
+        run: npm test --if-present
+
+      - name: Report audit findings (non-blocking)
+        working-directory: ${{ matrix.directory }}
+        run: |
+          npm audit --omit=dev --audit-level=high || {
+            echo "::warning::npm audit reported advisory-level findings in ${{ matrix.directory }}"
+          }
+
+  manifests:
+    name: Kustomize and kubeconform
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/setup-kubectl@v4
+        with:
+          version: v1.31.2
+
+      - name: Install kubeconform
+        run: |
+          archive=kubeconform-linux-amd64.tar.gz
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/yannh/kubeconform/releases/download/v0.8.0/$archive" \
+            --output "$RUNNER_TEMP/$archive"
+          echo "9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883  $archive" | sha256sum --check --directory="$RUNNER_TEMP"
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" kubeconform
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: Static validation
+        run: bash scripts/validate.sh
+
+      - name: Schema validation
+        run: |
+          set -euo pipefail
+          for path in $(find k8s infrastructure clusters -name kustomization.yaml -printf '%h\n' | sort -u); do
+            echo "Validating $path"
+            kubectl kustomize "$path" > "$RUNNER_TEMP/manifests.yaml"
+            kubeconform -strict -summary -ignore-missing-schemas \
+              -kubernetes-version 1.31.2 "$RUNNER_TEMP/manifests.yaml"
+          done
+
+  images:
+    name: Build and scan ${{ matrix.component }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - component: api
+            context: application
+          - component: web
+            context: web
+          - component: worker
+            context: worker
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build image locally
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          push: false
+          load: true
+          tags: store-catalog-${{ matrix.component }}:ci
+
+      - name: Scan image with Trivy
+        uses: aquasecurity/trivy-action@v0.30.0
+        with:
+          scan-type: image
+          image-ref: store-catalog-${{ matrix.component }}:ci
+          severity: CRITICAL,HIGH
+          exit-code: 1
+          ignore-unfixed: true

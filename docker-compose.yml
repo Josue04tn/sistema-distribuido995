@@ -83,6 +83,7 @@ services:
       - ./web/nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - ./web/site1:/usr/share/nginx/html:ro
       - ./web/catalog.js:/usr/share/nginx/catalog.js:ro
+      - ./web/otel-browser.js:/usr/share/nginx/otel-browser.js:ro
       - ./web/catalog.css:/usr/share/nginx/catalog.css:ro
     depends_on:
       - application-lb-master
@@ -97,6 +98,7 @@ services:
       - ./web/nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - ./web/site2:/usr/share/nginx/html:ro
       - ./web/catalog.js:/usr/share/nginx/catalog.js:ro
+      - ./web/otel-browser.js:/usr/share/nginx/otel-browser.js:ro
       - ./web/catalog.css:/usr/share/nginx/catalog.css:ro
     depends_on:
       - application-lb-master
@@ -111,6 +113,7 @@ services:
       - ./web/nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - ./web/site3:/usr/share/nginx/html:ro
       - ./web/catalog.js:/usr/share/nginx/catalog.js:ro
+      - ./web/otel-browser.js:/usr/share/nginx/otel-browser.js:ro
       - ./web/catalog.css:/usr/share/nginx/catalog.css:ro
     depends_on:
       - application-lb-master

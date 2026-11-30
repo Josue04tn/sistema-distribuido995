@@ -1,0 +1,38 @@
+# Optional (HA only). Requires the KEDA operator, which is intentionally not
+# installed in the 6 GB lite profile. Apply manually after installing KEDA.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: catalog-worker
+  namespace: store-catalog
+spec:
+  scaleTargetRef:
+    name: catalog-worker
+  minReplicaCount: 1
+  maxReplicaCount: 4
+  cooldownPeriod: 60
+  pollingInterval: 30
+  triggers:
+    - type: rabbitmq
+      metadata:
+        queueName: reviews.created
+        queueLength: "20"
+      authenticationRef:
+        name: catalog-worker-keda
+---
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: catalog-worker-keda
+  namespace: store-catalog
+spec:
+  secretTargetRef:
+    - parameter: host
+      name: catalog-rabbitmq-default-user
+      key: host
+    - parameter: username
+      name: catalog-rabbitmq-default-user
+      key: username
+    - parameter: password
+      name: catalog-rabbitmq-default-user
+      key: password

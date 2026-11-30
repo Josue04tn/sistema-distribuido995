@@ -2,10 +2,22 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: store-catalog
+  annotations:
+    cert-manager.io/cluster-issuer: selfsigned-cluster-issuer
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.middlewares: >-
+      store-catalog-store-auth@kubernetescrd,
+      store-catalog-store-ratelimit@kubernetescrd
 spec:
   ingressClassName: traefik
+  tls:
+    - hosts:
+        - store.local
+        - localhost
+      secretName: store-catalog-tls
   rules:
-    - http:
+    - host: store.local
+      http:
         paths:
           - path: /
             pathType: Prefix
@@ -14,3 +26,32 @@ spec:
                 name: web
                 port:
                   number: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: store-catalog-otlp
+  annotations:
+    cert-manager.io/cluster-issuer: selfsigned-cluster-issuer
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.middlewares: >-
+      store-catalog-store-otlp-strip@kubernetescrd,
+      store-catalog-store-otlp-ratelimit@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - store.local
+        - localhost
+      secretName: store-catalog-tls
+  rules:
+    - host: store.local
+      http:
+        paths:
+          - path: /otlp
+            pathType: Prefix
+            backend:
+              service:
+                name: otel-collector
+                port:
+                  number: 4318

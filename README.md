@@ -1,126 +1,111 @@
-# Distributed three-tier store demo
+# Tienda distribuida de tres capas
 
-The stack serves a static storefront through three Nginx presentation nodes. Its
-Node.js application tier queries a MariaDB Galera cluster for the ten cheapest
-products, caches that list in Redis, and stores product reviews in MongoDB.
-HAProxy instances distribute requests within each tier, and Keepalived provides
-a master/backup virtual IP for each HAProxy pair.
+Demo de una tienda estática servida por Nginx. El API Node.js consulta MariaDB
+Galera para obtener los diez productos más baratos, cachea el resultado en Redis
+y guarda reseñas en MongoDB. **Docker Compose continúa siendo el entorno de
+desarrollo local**; la migración a Kubernetes se describe en
+[PLATFORM-MIGRATION-PLAN.md](./PLATFORM-MIGRATION-PLAN.md).
 
-## Architecture
+## Arquitectura local (Compose)
 
 ```mermaid
 flowchart LR
-    browser[Browser]
-
-    subgraph edge["Presentation tier · edge network"]
-        plbM["HAProxy presentation master<br/>host port 80"]
-        plbB["HAProxy presentation backup"]
-        pka["Keepalived VRRP pair<br/>presentation VIP 172.30.0.250"]
-        web1["Nginx webnode1"]
-        web2["Nginx webnode2"]
-        web3["Nginx webnode3"]
-        plbM --- pka
-        plbB --- pka
-        plbM --> web1
-        plbM --> web2
-        plbM --> web3
-        plbB -. failover .-> web1
-        plbB -. failover .-> web2
-        plbB -. failover .-> web3
+    browser[ Navegador ]
+    subgraph edge["Capa de presentación"]
+      plb["HAProxy + Keepalived<br/>VIP 172.30.0.250"]
+      web1["Nginx webnode1"]
+      web2["Nginx webnode2"]
+      web3["Nginx webnode3"]
+      plb --> web1 & web2 & web3
     end
-
-    subgraph appnet["Application tier · internal application network"]
-        albM["HAProxy application master"]
-        albB["HAProxy application backup"]
-        aka["Keepalived VRRP pair<br/>application VIP 172.31.0.250"]
-        app1["API app1"]
-        app2["API app2"]
-        app3["API app3"]
-        albM --- aka
-        albB --- aka
-        albM --> app1
-        albM --> app2
-        albM --> app3
-        albB -. failover .-> app1
-        albB -. failover .-> app2
-        albB -. failover .-> app3
+    subgraph appnet["Capa de aplicación"]
+      alb["HAProxy + Keepalived<br/>VIP 172.31.0.250"]
+      app1["API app1"]
+      app2["API app2"]
+      app3["API app3"]
+      alb --> app1 & app2 & app3
     end
-
-    subgraph data["Data tier · internal database network"]
-        redis[("Redis<br/>catalog cache")]
-        galera1[("MariaDB Galera node 1<br/>catalog queries")]
-        galera2[("MariaDB Galera node 2")]
-        galera3[("MariaDB Galera node 3")]
-        mongo[("MongoDB<br/>product reviews")]
-        galera1 <--> galera2
-        galera2 <--> galera3
-        galera3 <--> galera1
+    subgraph data["Capa de datos"]
+      redis[("Redis caché")]
+      galera[("MariaDB Galera")]
+      mongo[("MongoDB reseñas")]
     end
-
-    browser -->|"HTTP :80"| plbM
-    web1 -->|"API via VIP"| aka
-    web2 -->|"API via VIP"| aka
-    web3 -->|"API via VIP"| aka
-    app1 -->|"cache lookup / invalidate"| redis
-    app2 -->|"cache lookup / invalidate"| redis
-    app3 -->|"cache lookup / invalidate"| redis
-    app1 -->|"cache miss: query catalog"| galera1
-    app2 -->|"cache miss: query catalog"| galera1
-    app3 -->|"cache miss: query catalog"| galera1
-    app1 -->|"read/write reviews"| mongo
-    app2 -->|"read/write reviews"| mongo
-    app3 -->|"read/write reviews"| mongo
+    browser -->|HTTP :80| plb
+    web1 & web2 & web3 --> alb
+    app1 & app2 & app3 --> redis
+    app1 & app2 & app3 --> galera
+    app1 & app2 & app3 --> mongo
 ```
 
-Product-list requests check Redis first; a cache miss queries MariaDB and then
-populates Redis. Review requests use MongoDB, with MariaDB used to verify the
-product before a review is inserted. In this single-host Compose setup, host
-port 80 is published by the presentation master container; the presentation
-VIP does not move Docker's host-port mapping during failover.
+En un solo host, Compose publica el puerto 80 en el HAProxy maestro: el VIP no
+mueve el mapeo de puerto durante un failover. Por eso es solo desarrollo local,
+no una solución de HA a nivel de host.
 
-## Run locally
+## Ejecutar en local
 
-1. Copy `.env.example` to `.env` and replace the example passwords.
-2. Start the stack with `docker compose up --build`.
-3. Open `http://localhost/` for the storefront and
-   `http://localhost:8088/` for Nagios.
+```sh
+cp .env.example .env      # sustituir las contraseñas de ejemplo
+docker compose up --build
+```
 
-The product endpoint is `http://localhost/api/products/cheapest`; it returns
-JSON sorted by ascending price. The storefront calls this endpoint and renders
-the returned products. Schema creation and sample data insertion are
-idempotently performed by the `catalog-init` service after the first Galera
-node is healthy.
+- Tienda: `http://localhost/`
+- Nagios: `http://localhost:8088/`
+- Productos: `http://localhost/api/products/cheapest`
+- Reseñas: `GET|POST http://localhost/api/products/ST-001/reviews`
+- Limpieza de caché: `POST http://localhost/api/cache/clear`
 
-The storefront also displays a live request pipeline for its product and
-review API requests. The API's `X-Request-Trace` response header records the
-presentation load balancer, selected web node, application load balancer,
-application node, and the actual data stores touched by that request.
-The storefront API explorer menu can query `/`, `/health`,
-`/products/cheapest`, and `/products/ST-001/reviews`.
+El iniciador `catalog-init` crea el esquema y los datos de ejemplo de forma
+idempotente. La UI muestra la cabecera heredada `X-Request-Trace`, que se
+conserva por compatibilidad junto a las trazas OpenTelemetry.
 
-Use the storefront's API explorer menu to query the product, review, service
-information, and health endpoints. Its **Clear Redis catalog cache** button
-calls `POST /api/cache/clear`, which deletes only the cheapest-products cache
-entry; the next catalog request refills it from MariaDB.
+## Perfiles de Kubernetes
 
-The application uses Redis to cache the cheapest-products response for 60
-seconds. MongoDB stores product reviews: use
-`GET /api/products/ST-001/reviews` to read reviews or send JSON such as
-`{"reviewer":"Taylor","rating":5,"comment":"Great bag."}` to
-`POST /api/products/ST-001/reviews` to add one. The initialization service
-creates the review index and inserts sample reviews idempotently. MongoDB and
-Redis are private to the database network and are not published on host ports.
+| Perfil | Uso | Clúster | RAM total | Configuración |
+|---|---|---|---|---|
+| `lite` (por defecto) | Pruebas en equipo reducido | K3s/k3d de un nodo dentro de Docker, incluye Windows/Docker en el presupuesto | 6 GB | [`k8s/overlays/dev`](./k8s/overlays/dev), [`clusters/dev`](./clusters/dev) |
+| `ha` | Hardware real | 3 nodos K3s con Terraform/libvirt, Longhorn, MetalLB, ACME y Kyverno | ≥16 GB | [`k8s/overlays/prod`](./k8s/overlays/prod), [`clusters/prod`](./clusters/prod) |
 
-## Load-balancer failover
+Detalles en [PROFILES.md](./docs/PROFILES.md).
 
-The presentation VIP is `172.30.0.250` and the application VIP is
-`172.31.0.250`. Each Keepalived pair shares its HAProxy container's network
-namespace, uses unicast VRRP, and tracks the local HAProxy listener. Application
-requests from Nginx use the floating application VIP.
+## Mapa del repositorio
 
-Compose publishes host port 80 on the presentation master container. Docker's
-published-port mapping targets that specific container, so on a single-host
-Compose deployment the VIP failover does not move the host port mapping. The
-presentation VIP is available to other containers on the edge network; expose
-it through a host/network setup that supports floating VIPs if host-level
-failover is required.
+| Ruta | Contenido |
+|---|---|
+| `k8s/base`, `k8s/overlays/{dev,prod}` | Manifiestos de la aplicación (web, API, worker, ingress, HPA, PDB y NetworkPolicies) |
+| `infrastructure/{namespace,mariadb,mongodb,redis,rabbitmq,observability,security}` | Infraestructura de clúster: operadores, datos, colas, telemetría y seguridad |
+| `clusters/{dev,prod}` | Entrypoints de Flux, image automation y notificaciones |
+| `application`, `worker`, `web` | API, consumidor de colas y frontend, con arranque OpenTelemetry |
+| `infra/terraform/envs/{lite,dev,prod}` | Entornos Terraform para los perfiles |
+| `.github/workflows/{ci.yml,release.yml,terraform.yml}` | CI/CD: pruebas/escaneo, publicación firmada y Terraform |
+| `scripts/`, `nagios/` | Validación, arranque lite, backup/restore, caos y checks externos |
+| `docs/` | Runbooks y guías de la migración |
+
+## Validación estática
+
+```sh
+kubectl kustomize k8s/overlays/dev > /dev/null
+kubectl kustomize k8s/overlays/prod > /dev/null
+```
+
+No se ha aplicado ni probado ningún manifiesto en un clúster real desde este
+repositorio; la aplicación queda pendiente en la máquina del usuario.
+
+## Documentación
+
+| Guía | Contenido |
+|---|---|
+| [PROFILES.md](./docs/PROFILES.md) | Perfiles `lite` y `ha`, tamaños y rutas |
+| [SECRETS.md](./docs/SECRETS.md) | Secretos SOPS/age y sus claves |
+| [QUEUES.md](./docs/QUEUES.md) | RabbitMQ, colas, DLQ y caché |
+| [OBSERVABILITY.md](./docs/OBSERVABILITY.md) | OTel, LGTM, dashboards y alertas |
+| [SECURITY.md](./docs/SECURITY.md) | PSA, redes, TLS, Wazuh y cadena de suministro |
+| [RUNBOOK.md](./docs/RUNBOOK.md) | Despliegue, rollback, incidentes y respaldo |
+| [CUTOVER.md](./docs/CUTOVER.md) | Corte paralelo, DNS, SLO y retiro de HAProxy |
+
+`npm audit` informa 5 vulnerabilidades de severidad moderada; están pendientes
+de triaje y no se afirma que el árbol esté limpio.
+
+## Estado
+
+Los manifiestos se validan estáticamente con `kubectl kustomize`; su aplicación
+en un clúster real queda pendiente en la máquina del usuario.

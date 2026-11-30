@@ -1,0 +1,37 @@
+# Traefik CRDs ship with K3s. These middlewares provide the ingress-level
+# authentication and rate limiting required by Phase 7 without adding pods.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: store-ratelimit
+spec:
+  rateLimit:
+    average: 20
+    burst: 40
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: store-auth
+spec:
+  basicAuth:
+    removeHeader: true
+    secret: store-ingress-auth
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: store-otlp-strip
+spec:
+  stripPrefix:
+    prefixes:
+      - /otlp
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: store-otlp-ratelimit
+spec:
+  rateLimit:
+    average: 5
+    burst: 15

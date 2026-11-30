@@ -1,0 +1,50 @@
+# CIS benchmark check (Phase 7). Run manually:
+# kubectl -n security create job --from=cronjob/kube-bench kube-bench-now  (or apply this Job)
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kube-bench
+  namespace: security
+spec:
+  backoffLimit: 1
+  ttlSecondsAfterFinished: 3600
+  template:
+    spec:
+      restartPolicy: Never
+      hostPID: true
+      containers:
+        - name: kube-bench
+          image: aquasec/kube-bench:v0.10.0
+          command: ["kube-bench"]
+          args: ["check", "--target", "k3s", "--json"]
+          securityContext:
+            privileged: true
+          volumeMounts:
+            - name: varlibkubelet
+              mountPath: /var/lib/kubelet
+              readOnly: true
+            - name: etcKubernetes
+              mountPath: /etc/kubernetes
+              readOnly: true
+            - name: k3s
+              mountPath: /var/lib/rancher/k3s
+              readOnly: true
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+      volumes:
+        - name: varlibkubelet
+          hostPath:
+            path: /var/lib/kubelet
+            type: DirectoryOrCreate
+        - name: etcKubernetes
+          hostPath:
+            path: /etc/kubernetes
+            type: DirectoryOrCreate
+        - name: k3s
+          hostPath:
+            path: /var/lib/rancher/k3s
+            type: DirectoryOrCreate

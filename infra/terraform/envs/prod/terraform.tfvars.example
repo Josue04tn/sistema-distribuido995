@@ -1,3 +1,4 @@
+# HA profile only (3 nodes x 8 GB); use envs/lite for the 6 GB machine.
 # Copy to terraform.tfvars and adapt. No real secrets belong in this file.
 libvirt_uri   = "qemu:///system"
 network_cidr  = "10.20.0.0/24"

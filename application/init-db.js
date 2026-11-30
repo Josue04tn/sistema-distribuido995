@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { MongoClient } from "mongodb";
 import mysql from "mysql2/promise";
+import { escape, escapeId } from "mysql2";
 
 const required = (name) => {
   const value = process.env[name];
@@ -10,6 +11,15 @@ const required = (name) => {
   return value;
 };
 
+// Phase 7: schema/migrations run with an admin account; the runtime uses a
+// separate least-privilege user. Compose can keep using the same account by
+// leaving DB_ADMIN_USER/DB_ADMIN_PASSWORD unset.
+// In Kubernetes the init Job sets DB_CREATE_APP_USER=true and injects the
+// MariaDB operator root secret; Compose keeps using the runtime account.
+const adminUser = () =>
+  process.env.DB_ADMIN_USER || (process.env.DB_CREATE_APP_USER === "true" ? "root" : required("DB_USER"));
+const adminPassword = () => process.env.DB_ADMIN_PASSWORD || required("DB_PASSWORD");
+
 const connectToMariaDb = async () => {
   for (let attempt = 1; attempt <= 30; attempt += 1) {
     try {
@@ -17,8 +27,8 @@ const connectToMariaDb = async () => {
         host: required("DB_HOST"),
         port: Number(process.env.DB_PORT || 3306),
         database: required("DB_NAME"),
-        user: required("DB_USER"),
-        password: required("DB_PASSWORD"),
+        user: adminUser(),
+        password: adminPassword(),
         multipleStatements: true,
       });
     } catch (error) {
@@ -33,20 +43,41 @@ const connectToMariaDb = async () => {
 };
 
 const connection = await connectToMariaDb();
-const mongo = new MongoClient(
-  `mongodb://${required("MONGO_HOST")}:${Number(process.env.MONGO_PORT || 27017)}/${encodeURIComponent(required("MONGO_DB"))}`,
-  {
-    auth: {
-      username: required("MONGO_USER"),
-      password: required("MONGO_PASSWORD"),
-    },
-    authSource: "admin",
+
+// Kubernetes provides MONGO_HOSTS (one member in lite, three in HA); Compose
+// keeps the legacy MONGO_HOST variable.
+const mongoDb = required("MONGO_DB");
+const mongoHosts = process.env.MONGO_HOSTS || required("MONGO_HOST");
+const mongoOptions = {
+  auth: {
+    username: required("MONGO_USER"),
+    password: required("MONGO_PASSWORD"),
   },
+  authSource: process.env.MONGO_AUTH_SOURCE || "admin",
+};
+if (process.env.MONGO_REPLICA_SET) mongoOptions.replicaSet = process.env.MONGO_REPLICA_SET;
+
+const mongo = new MongoClient(
+  `mongodb://${mongoHosts}/${encodeURIComponent(mongoDb)}`,
+  mongoOptions,
 );
 
 try {
   const schema = await readFile(new URL("./database/catalog.sql", import.meta.url), "utf8");
   await connection.query(schema);
+
+  if (process.env.DB_CREATE_APP_USER === "true") {
+    const database = required("DB_NAME");
+    await connection.query(
+      `CREATE USER IF NOT EXISTS ${escape(required("DB_USER"))}@'%' IDENTIFIED BY ${escape(required("DB_PASSWORD"))}`
+    );
+    await connection.query(
+      `GRANT SELECT, INSERT, UPDATE, DELETE ON ${escapeId(database)}.* TO ${escape(required("DB_USER"))}@'%'`
+    );
+    await connection.query("FLUSH PRIVILEGES");
+    console.log("Least-privilege catalog user initialized");
+  }
+
   console.log("Product catalog schema initialized");
 } finally {
   await connection.end();

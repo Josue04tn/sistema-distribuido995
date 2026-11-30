@@ -5,3 +5,36 @@ metadata:
 data:
   PORT: "8080"
   NODE_ENV: "production"
+  SERVICE_VERSION: "1.1.0"
+  DEPLOYMENT_ENVIRONMENT: "dev"
+
+  # All endpoints are environment-driven (Phase 0). Secrets live in SOPS-managed
+  # Secrets, never in this ConfigMap.
+  DB_HOST: "maxscale-galera"
+  DB_PORT: "3306"
+  DB_NAME: "store"
+  # init-db.js creates the least-privilege runtime user with admin credentials.
+  DB_CREATE_APP_USER: "true"
+
+  # Lite profile uses one replica set member; the HA overlay adds all three.
+  MONGO_HOSTS: "mongodb-rs-0.mongodb-rs-svc:27017"
+  MONGO_PORT: "27017"
+  MONGO_DB: "store"
+  MONGO_USER: "catalog_mongo"
+  MONGO_REPLICA_SET: "mongodb-rs"
+  MONGO_AUTH_SOURCE: "admin"
+
+  REDIS_HOST: "catalog-redis"
+  REDIS_PORT: "6379"
+  REDIS_MASTER_NAME: "mymaster"
+  REDIS_SENTINELS: "catalog-redis-s-0.catalog-redis-s-hl:26379,catalog-redis-s-1.catalog-redis-s-hl:26379,catalog-redis-s-2.catalog-redis-s-hl:26379"
+
+  RABBITMQ_HOST: "catalog-rabbitmq"
+  RABBITMQ_PORT: "5672"
+  CATALOG_CACHE_KEY: "store:products:cheapest"
+
+  OTEL_SERVICE_NAME: "store-catalog-api"
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector.observability:4318"
+  OTEL_TRACES_EXPORTER: "otlp"
+  OTEL_METRICS_EXPORTER: "otlp"
+  OTEL_LOGS_EXPORTER: "none"

@@ -1,0 +1,12 @@
+# Lite profile for a machine with 6 GB TOTAL RAM (Windows + Docker included).
+cluster_name    = "store-lite"
+servers         = 1
+agents          = 0
+k3s_image       = "rancher/k3s:v1.31.2-k3s1"
+http_port       = 8080
+api_port        = 6550
+kubeconfig_path = "kubeconfig-lite"
+
+# A registry is optional; keeping it off saves ~100 MiB.
+enable_registry = false
+registry_port   = 5111

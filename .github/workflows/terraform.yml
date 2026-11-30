@@ -1,0 +1,147 @@
+name: Terraform
+
+on:
+  pull_request:
+    paths:
+      - "infra/terraform/**"
+      - ".github/workflows/terraform.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infra/terraform/**"
+      - ".github/workflows/terraform.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+  id-token: write
+
+concurrency:
+  group: terraform-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "0"
+
+jobs:
+  validate:
+    name: Validate, lint and scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+
+      - name: Format check
+        run: terraform fmt -check -recursive infra/terraform
+
+      - name: Validate all roots
+        shell: bash
+        run: |
+          set -euo pipefail
+          for dir in infra/terraform/bootstrap infra/terraform/envs/lite infra/terraform/envs/lite-flux infra/terraform/envs/dev infra/terraform/envs/dev-flux infra/terraform/envs/prod; do
+            echo "Validating $dir"
+            terraform -chdir="$dir" init -backend=false -input=false
+            terraform -chdir="$dir" validate -no-color
+          done
+
+      - uses: terraform-linters/setup-tflint@v4
+
+      - name: TFLint
+        run: |
+          tflint --init
+          tflint --recursive --no-color
+
+      - name: Checkov
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: infra/terraform
+          framework: terraform
+          quiet: true
+          soft_fail: true
+
+  plan:
+    name: Plan dev
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    needs: validate
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+          wrapper: false
+
+      - name: Optional cloud OIDC
+        if: vars.AWS_ROLE_TO_ASSUME != ''
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_TO_ASSUME }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Init and plan
+        id: plan
+        shell: bash
+        working-directory: infra/terraform/envs/lite
+        run: |
+          set +e
+          terraform init -backend=false -input=false
+          terraform plan -no-color -input=false > plan.txt 2>&1
+          status=$?
+          set -e
+          cat plan.txt
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          {
+            echo '### Terraform plan (lite)'
+            echo '```hcl'
+            tail -n 120 plan.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      - name: Comment plan on PR
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const body = fs.existsSync('infra/terraform/envs/lite/plan.txt')
+              ? '```hcl\n' + fs.readFileSync('infra/terraform/envs/lite/plan.txt', 'utf8').slice(-6000) + '\n```'
+              : 'Plan no disponible.';
+            await github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: `### Terraform plan (lite)\n${body}`,
+            });
+
+  apply:
+    name: Apply dev (manual approval)
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    needs: validate
+    environment: terraform-dev
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+
+      - name: Optional cloud OIDC
+        if: vars.AWS_ROLE_TO_ASSUME != ''
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_TO_ASSUME }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Apply lite environment
+        working-directory: infra/terraform/envs/lite
+        run: |
+          terraform init -input=false
+          terraform apply -auto-approve -input=false

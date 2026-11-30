@@ -3,7 +3,7 @@ kind: Deployment
 metadata:
   name: web
 spec:
-  replicas: 2
+  replicas: 1
   selector:
     matchLabels:
       app: web
@@ -11,6 +11,7 @@ spec:
     metadata:
       labels:
         app: web
+        app.kubernetes.io/part-of: store-catalog
     spec:
       automountServiceAccountToken: false
       imagePullSecrets:
@@ -18,6 +19,7 @@ spec:
       securityContext:
         runAsNonRoot: true
         runAsUser: 101
+        runAsGroup: 101
         seccompProfile:
           type: RuntimeDefault
       topologySpreadConstraints:
@@ -29,23 +31,32 @@ spec:
               app: web
       containers:
         - name: nginx
-          image: ghcr.io/josue04tn/store-catalog-web@sha256:48352c22a538b53ca72d3d289ab65520bd30e0db02f1ce6162d0123a0cd5e149
+          # {"$imagepolicy": "flux-system:store-web"}
+          image: ghcr.io/josue04tn/store-catalog-web:1.1.0
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
               containerPort: 8080
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop:
                 - ALL
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: cache
+              mountPath: /var/cache/nginx
+            - name: run
+              mountPath: /var/run
           resources:
             requests:
-              cpu: 50m
-              memory: 64Mi
+              cpu: 25m
+              memory: 48Mi
             limits:
-              cpu: 200m
-              memory: 128Mi
+              cpu: 150m
+              memory: 64Mi
           readinessProbe:
             httpGet:
               path: /healthz
@@ -56,4 +67,11 @@ spec:
               path: /healthz
               port: http
             initialDelaySeconds: 10
-            periodSeconds: 10
+            periodSeconds: 15
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: cache
+          emptyDir: {}
+        - name: run
+          emptyDir: {}

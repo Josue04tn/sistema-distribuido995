@@ -1,0 +1,29 @@
+# Keyless cosign verification of images built by release.yml with GitHub OIDC.
+# Enabled in the HA profile (see clusters/prod); suspended in the 6 GB lite
+# profile because Kyverno's webhooks add ~300-400 MiB.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: verify-ghcr-signatures
+spec:
+  validationFailureAction: Enforce
+  background: false
+  webhookTimeoutSeconds: 10
+  rules:
+    - name: verify-store-images
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaces: [store-catalog]
+      verifyImages:
+        - imageReferences:
+            - "ghcr.io/josue04tn/store-catalog-*"
+          required: true
+          mutateDigest: true
+          attestors:
+            - count: 1
+              entries:
+                - keyless:
+                    subject: "https://github.com/Josue04tn/sistema-distribuido995/.github/workflows/release.yml@refs/heads/main"
+                    issuer: "https://token.actions.githubusercontent.com"

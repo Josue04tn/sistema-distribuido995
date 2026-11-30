@@ -1,0 +1,54 @@
+# Wazuh agents as a DaemonSet: host-level FIM/rootcheck and log collection.
+# Agents are lightweight; they report to the in-cluster manager and alerts are
+# forwarded to Loki/Grafana, so no OpenSearch indexer is needed in the 6 GB
+# profile.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: wazuh-agent
+  namespace: security
+spec:
+  selector:
+    matchLabels:
+      app: wazuh-agent
+  template:
+    metadata:
+      labels:
+        app: wazuh-agent
+    spec:
+      hostPID: true
+      tolerations:
+        - operator: Exists
+      containers:
+        - name: agent
+          image: wazuh/wazuh-agent:4.14.2
+          env:
+            - name: WAZUH_MANAGER
+              value: wazuh-manager.security.svc.cluster.local
+            - name: WAZUH_REGISTRATION_SERVER
+              value: wazuh-manager.security.svc.cluster.local
+            - name: WAZUH_AGENT_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+          volumeMounts:
+            - name: host
+              mountPath: /host
+              readOnly: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 150m
+              memory: 96Mi
+      volumes:
+        - name: host
+          hostPath:
+            path: /
+            type: Directory

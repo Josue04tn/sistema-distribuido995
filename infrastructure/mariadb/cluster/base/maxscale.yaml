@@ -1,0 +1,37 @@
+apiVersion: k8s.mariadb.com/v1alpha1
+kind: MaxScale
+metadata:
+  name: maxscale-galera
+  namespace: store-catalog
+spec:
+  replicas: 1
+
+  mariaDbRef:
+    name: mariadb-galera
+
+  services:
+    - name: rw-router
+      router: readwritesplit
+      listener:
+        port: 3306
+
+  auth:
+    generate: true
+
+  admin:
+    guiEnabled: false
+
+  kubernetesService:
+    type: ClusterIP
+
+  podMetadata:
+    labels:
+      platform/data: "true"
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 150m
+      memory: 96Mi

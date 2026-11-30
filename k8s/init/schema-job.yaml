@@ -1,0 +1,65 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: store-catalog-init
+  labels:
+    app.kubernetes.io/part-of: store-catalog
+spec:
+  backoffLimit: 12
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app: store-catalog-init
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: ghcr-secret
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: init-db
+          image: ghcr.io/josue04tn/store-catalog-api:1.1.0
+          command: ["node", "init-db.js"]
+          envFrom:
+            - configMapRef:
+                name: application-config
+            - secretRef:
+                name: application-secrets
+          env:
+            - name: DB_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mariadb-root-secret
+                  key: password
+            - name: DB_CREATE_APP_USER
+              value: "true"
+            - name: MONGO_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: catalog-mongo-credentials
+                  key: password
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+      volumes:
+        - name: tmp
+          emptyDir: {}

@@ -1,0 +1,88 @@
+{
+  "rabbit_version": "4.0",
+  "exchanges": [
+    {
+      "name": "catalog.events",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    }
+  ],
+  "queues": [
+    {
+      "name": "reviews.created",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-delivery-limit": 5,
+        "x-dead-letter-exchange": "",
+        "x-dead-letter-routing-key": "reviews.dlq"
+      }
+    },
+    {
+      "name": "catalog.changed",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-delivery-limit": 5,
+        "x-dead-letter-exchange": "",
+        "x-dead-letter-routing-key": "catalog.dlq"
+      }
+    },
+    {
+      "name": "catalog.refresh",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-delivery-limit": 5,
+        "x-dead-letter-exchange": "",
+        "x-dead-letter-routing-key": "catalog.dlq"
+      }
+    },
+    {
+      "name": "reviews.dlq",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": { "x-queue-type": "quorum" }
+    },
+    {
+      "name": "catalog.dlq",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": { "x-queue-type": "quorum" }
+    }
+  ],
+  "bindings": [
+    {
+      "source": "catalog.events",
+      "destination": "reviews.created",
+      "destination_type": "queue",
+      "routing_key": "reviews.created",
+      "arguments": {}
+    },
+    {
+      "source": "catalog.events",
+      "destination": "catalog.changed",
+      "destination_type": "queue",
+      "routing_key": "catalog.changed",
+      "arguments": {}
+    },
+    {
+      "source": "catalog.events",
+      "destination": "catalog.refresh",
+      "destination_type": "queue",
+      "routing_key": "catalog.refresh",
+      "arguments": {}
+    }
+  ],
+  "vhosts": [{ "name": "/" }],
+  "users": [],
+  "permissions": [],
+  "parameters": [],
+  "policies": []
+}

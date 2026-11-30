@@ -1,7 +1,9 @@
 import { createServer } from "node:http";
-import { MongoClient } from "mongodb";
+import { MongoClient, ObjectId } from "mongodb";
 import mysql from "mysql2/promise";
 import { createSentinel } from "redis";
+import amqp from "amqplib";
+import { context, propagation, trace } from "@opentelemetry/api";
 
 const required = (name) => {
   const value = process.env[name];
@@ -69,6 +71,30 @@ redis.on("error", (error) => {
 });
 
 // ==========================================
+// RABBITMQ PUBLISHER (Fase 3)
+// Enabled only when RABBITMQ_HOST is set, so Compose keeps its direct-write
+// behaviour. Kubernetes sets it through the ConfigMap.
+// ==========================================
+
+const tracer = trace.getTracer("store-catalog-api");
+let rabbit = null;
+
+if (process.env.RABBITMQ_HOST) {
+  const connection = await amqp.connect({
+    hostname: required("RABBITMQ_HOST"),
+    port: Number(process.env.RABBITMQ_PORT || 5672),
+    username: required("RABBITMQ_USERNAME"),
+    password: required("RABBITMQ_PASSWORD"),
+  });
+  const channel = await connection.createConfirmChannel();
+  await channel.assertExchange("catalog.events", "topic", { durable: true });
+  connection.on("error", (error) =>
+    console.error("RabbitMQ publisher error:", error.message)
+  );
+  rabbit = { connection, channel };
+}
+
+// ==========================================
 // MANEJO DE ERRORES HTTP
 // ==========================================
 
@@ -133,6 +159,24 @@ const start = async () => {
     .collection("product_reviews");
 
   const productsCacheKey = "store:products:cheapest";
+
+  // Single-flight: concurrent misses share one MariaDB query (Phase 3,
+  // cache-stampede protection) instead of all hitting the database.
+  const inFlight = new Map();
+  const loadCheapestProducts = () => {
+    if (inFlight.has(productsCacheKey)) return inFlight.get(productsCacheKey);
+
+    const task = (async () => {
+      const [products] = await pool.execute(
+        "SELECT id, sku, name, description, price FROM products ORDER BY price ASC, id ASC LIMIT 10"
+      );
+      await redis.set(productsCacheKey, JSON.stringify(products), { EX: 60 });
+      return products;
+    })().finally(() => inFlight.delete(productsCacheKey));
+
+    inFlight.set(productsCacheKey, task);
+    return task;
+  };
 
   const server = createServer((request, response) => {
 
@@ -228,7 +272,7 @@ const start = async () => {
 
         sendJson(response, 200, {
           status: "ok"
-        }, [...trace, "galera1", "mongodb", "redis"]);
+        }, [...trace, "mariadb/maxscale", "mongodb", "redis"]);
 
         return;
       }
@@ -276,19 +320,11 @@ const start = async () => {
         }
 
         trace[trace.length - 1] = "redis (cache miss)";
-        trace.push("galera1");
+        trace.push("mariadb (single-flight)");
 
-        const [products] = await pool.execute(
-          "SELECT id, sku, name, description, price FROM products ORDER BY price ASC, id ASC LIMIT 10"
-        );
+        const products = await loadCheapestProducts();
 
         trace.push("redis (cache write)");
-
-        await redis.set(
-          productsCacheKey,
-          JSON.stringify(products),
-          { EX: 60 }
-        );
 
         sendJson(response, 200, products, trace);
 
@@ -306,14 +342,30 @@ const start = async () => {
 
         const removed = await redis.del(productsCacheKey);
 
+        if (rabbit) {
+          const event = {
+            version: 1,
+            occurredAt: new Date().toISOString(),
+            keys: [productsCacheKey],
+          };
+          await rabbit.channel.publish(
+            "catalog.events",
+            "catalog.changed",
+            Buffer.from(JSON.stringify(event)),
+            { persistent: true, contentType: "application/json" }
+          );
+          await rabbit.channel.waitForConfirms();
+        }
+
         sendJson(
           response,
           200,
           {
             cacheKey: productsCacheKey,
-            cacheEntryRemoved: removed === 1
+            cacheEntryRemoved: removed === 1,
+            invalidationPublished: Boolean(rabbit)
           },
-          [...trace, "redis (delete catalog cache)"]
+          [...trace, "redis (delete catalog cache)", ...(rabbit ? ["rabbitmq (catalog.changed)"] : [])]
         );
 
         return;
@@ -411,7 +463,7 @@ const start = async () => {
           );
         }
 
-        trace.push("galera1 (product lookup)");
+        trace.push("mariadb/maxscale (product lookup)");
 
         const [matches] = await pool.execute(
           "SELECT 1 FROM products WHERE sku = ? LIMIT 1",
@@ -426,15 +478,61 @@ const start = async () => {
           );
         }
 
+        const createdAt = new Date();
+        const reviewId = new ObjectId();
         const review = {
           sku: reviewMatch[1],
           reviewer,
           rating: body.rating,
           comment,
-          createdAt: new Date(),
+          createdAt,
         };
 
-        const result = await reviews.insertOne(review);
+        if (rabbit) {
+          const event = {
+            version: 1,
+            id: reviewId.toString(),
+            occurredAt: createdAt.toISOString(),
+            review: { ...review, createdAt: createdAt.toISOString() },
+          };
+
+          const carrier = {};
+          propagation.inject(context.active(), carrier);
+
+          await tracer.startActiveSpan("review.publish", async (span) => {
+            try {
+              span.setAttribute("messaging.system", "rabbitmq");
+              span.setAttribute("messaging.destination.name", "reviews.created");
+              span.setAttribute("messaging.message.id", event.id);
+              await rabbit.channel.publish(
+                "catalog.events",
+                "reviews.created",
+                Buffer.from(JSON.stringify(event)),
+                {
+                  persistent: true,
+                  contentType: "application/json",
+                  messageId: event.id,
+                  headers: { ...carrier, "x-idempotency-key": event.id },
+                }
+              );
+              await rabbit.channel.waitForConfirms();
+            } finally {
+              span.end();
+            }
+          });
+
+          sendJson(
+            response,
+            202,
+            { id: event.id, status: "queued", ...review },
+            [...trace, "rabbitmq (publish reviews.created)"]
+          );
+          return;
+        }
+
+        // Local Compose fallback: no queue configured, keep the original
+        // synchronous write so `docker compose up` still works unchanged.
+        const result = await reviews.insertOne({ _id: reviewId, ...review });
 
         sendJson(
           response,
@@ -508,11 +606,20 @@ const start = async () => {
 
     server.close(() => {
 
-      void Promise.all([
-        pool.end(),
-        mongo.close(),
-        redis.quit()
-      ]).then(() => process.exit(0));
+      void (async () => {
+        try {
+          await Promise.all([pool.end(), mongo.close(), redis.quit()]);
+          if (rabbit) {
+            await rabbit.channel.close();
+            await rabbit.connection.close();
+          }
+          await globalThis.__otelSdk?.shutdown();
+        } catch (error) {
+          console.error("Shutdown error:", error);
+        } finally {
+          process.exit(0);
+        }
+      })();
 
     });
 

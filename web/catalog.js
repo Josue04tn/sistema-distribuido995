@@ -1,3 +1,8 @@
+// Browser spans are exported to the OTLP ingress; fetch/XHR instrumentation
+// injects W3C `traceparent` so the API and worker continue the same trace.
+// The legacy X-Request-Trace panel is kept for backward compatibility.
+window.StoreTelemetry?.start();
+
 const renderTrace = (listId, header) => {
   const list = document.getElementById(listId);
   list.replaceChildren();

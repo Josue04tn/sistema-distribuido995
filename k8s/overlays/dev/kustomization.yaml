@@ -1,7 +1,5 @@
+# Lite profile: single-node K3s, ~6 GB host RAM budget.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../../base
-  - worker.yaml
-patches:
-  - path: redis-patch.yaml

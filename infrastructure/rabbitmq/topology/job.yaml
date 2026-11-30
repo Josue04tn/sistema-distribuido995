@@ -1,0 +1,70 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: rabbitmq-topology
+  namespace: store-catalog
+spec:
+  backoffLimit: 12
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        app: rabbitmq-topology
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: import
+          image: curlimages/curl:8.11.1
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -eu
+              url=http://catalog-rabbitmq:15672
+              until curl --silent --fail --user "$RABBITMQ_USERNAME:$RABBITMQ_PASSWORD" "$url/api/overview" >/dev/null; do
+                echo "Waiting for RabbitMQ management API..."
+                sleep 5
+              done
+              curl --silent --show-error --fail \
+                --user "$RABBITMQ_USERNAME:$RABBITMQ_PASSWORD" \
+                -H 'content-type: application/json' \
+                -X PUT \
+                --data-binary @/etc/rabbitmq/definitions.json \
+                "$url/api/definitions"
+              echo "RabbitMQ topology imported"
+          env:
+            - name: RABBITMQ_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: catalog-rabbitmq-default-user
+                  key: username
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: catalog-rabbitmq-default-user
+                  key: password
+          volumeMounts:
+            - name: definitions
+              mountPath: /etc/rabbitmq
+              readOnly: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+      volumes:
+        - name: definitions
+          configMap:
+            name: rabbitmq-definitions

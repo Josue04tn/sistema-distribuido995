@@ -1,3 +1,5 @@
+# HA profile: requires a 3-node cluster and >= 16 GB total RAM.
+# Not intended for the 6 GB laptop; kept ready for real hardware.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
@@ -11,6 +13,20 @@ patches:
         path: /spec/replicas
         value: 3
   - target:
+      kind: Deployment
+      name: application
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
+  - target:
+      kind: Deployment
+      name: catalog-worker
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
+  - target:
       kind: HorizontalPodAutoscaler
       name: web
     patch: |-
@@ -20,3 +36,73 @@ patches:
       - op: replace
         path: /spec/maxReplicas
         value: 5
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: application
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 2
+      - op: replace
+        path: /spec/maxReplicas
+        value: 4
+  - target:
+      kind: PodDisruptionBudget
+      name: web
+    patch: |-
+      - op: replace
+        path: /spec/minAvailable
+        value: 2
+  - target:
+      kind: ConfigMap
+      name: application-config
+    patch: |-
+      - op: replace
+        path: /data/DEPLOYMENT_ENVIRONMENT
+        value: prod
+      - op: replace
+        path: /data/MONGO_HOSTS
+        value: mongodb-rs-0.mongodb-rs-svc:27017,mongodb-rs-1.mongodb-rs-svc:27017,mongodb-rs-2.mongodb-rs-svc:27017
+  - target:
+      kind: Ingress
+      name: store-catalog
+    patch: |-
+      - op: replace
+        path: /spec/rules/0/host
+        value: store.example.com
+      - op: replace
+        path: /spec/tls/0/hosts/0
+        value: store.example.com
+      - op: remove
+        path: /spec/tls/0/hosts/1
+  - target:
+      kind: Certificate
+      name: store-catalog-tls
+    patch: |-
+      - op: replace
+        path: /spec/dnsNames/0
+        value: store.example.com
+      - op: remove
+        path: /spec/dnsNames/1
+  - target:
+      kind: Ingress
+      name: store-catalog-otlp
+    patch: |-
+      - op: replace
+        path: /spec/rules/0/host
+        value: store.example.com
+      - op: replace
+        path: /spec/tls/0/hosts/0
+        value: store.example.com
+      - op: remove
+        path: /spec/tls/0/hosts/1
+images:
+  - name: ghcr.io/josue04tn/store-catalog-api
+    newName: ghcr.io/josue04tn/store-catalog-api
+    newTag: 1.1.0 # {"$imagepolicy": "flux-system:store-api"}
+  - name: ghcr.io/josue04tn/store-catalog-web
+    newName: ghcr.io/josue04tn/store-catalog-web
+    newTag: 1.1.0 # {"$imagepolicy": "flux-system:store-web"}
+  - name: ghcr.io/josue04tn/store-catalog-worker
+    newName: ghcr.io/josue04tn/store-catalog-worker
+    newTag: 1.1.0 # {"$imagepolicy": "flux-system:store-worker"}

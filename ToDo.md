@@ -1,74 +1,112 @@
-# Distributed System Improvement To-do
+# Mejoras del sistema distribuido
 
-The current stack is a useful single-host demonstration, but several parts
-are not yet highly available or horizontally scalable. Work through these
-improvements in order.
+La fuente autoritativa es [PLATFORM-MIGRATION-PLAN.md](./PLATFORM-MIGRATION-PLAN.md).
+`[x]` significa que el diseño, los manifiestos o la documentación están listos;
+`[ ]` indica trabajo pendiente o validación que debe hacerse en la máquina del
+usuario. Docker Compose permanece como entorno local.
 
-## 1. Move beyond single-host Compose
+## 1. Superar el Compose de un solo host
 
-- [ ] Deploy across multiple nodes using Kubernetes or a managed container
-  platform.
-- [ ] Route external traffic through a managed load balancer or ingress.
-- [ ] Use platform service discovery, health-based routing, automatic restarts,
-  and replica scaling.
-- [ ] Keep Docker Compose as the local development environment.
-- [ ] Revisit the Keepalived VIPs and published presentation port; they do not
-  provide host-level high availability in a single-host Compose deployment.
+- [x] Definir el despliegue multi-nodo con Kubernetes en
+  [PROFILES.md](./docs/PROFILES.md), `k8s/base` y `clusters/{dev,prod}`.
+- [x] Enrutar el tráfico externo mediante ingress y TLS en
+  [`k8s/base/ingress.yaml`](./k8s/base/ingress.yaml) y
+  [SECURITY.md](./docs/SECURITY.md).
+- [x] Usar descubrimiento de servicios, health-based routing, reinicios
+  automáticos y escalado en `k8s/base/{api-deployment,web-deployment,hpa,pdb}.yaml`.
+- [x] Mantener Docker Compose como entorno de desarrollo local en
+  [README.md](./README.md).
+- [x] Documentar que los VIP de Keepalived no dan HA a nivel de host y su retiro
+  en [CUTOVER.md](./docs/CUTOVER.md).
 
-## 2. Remove single-instance data dependencies
+## 2. Eliminar dependencias de datos de instancia única
 
-- [ ] Move MongoDB to a managed service or configure a properly operated
-  replica set.
-- [ ] Move Redis to a managed service or configure an appropriate
-  high-availability mode.
-- [ ] Decide whether Redis is a disposable cache or whether its data must
-  survive failures.
-- [ ] Add monitoring and backup/restore plans for MariaDB.
-- [ ] Test database restore procedures regularly.
+- [x] Definir el replica set de MongoDB con operador (1 miembro en `lite`, 3 en
+  `ha`) en `infrastructure/mongodb/cluster` y [PROFILES.md](./docs/PROFILES.md).
+- [x] Definir Redis con un nodo de datos y 3 votantes Sentinel en `lite`, con
+  operador en `ha`, en [PROFILES.md](./docs/PROFILES.md).
+- [x] Decidir que la caché del catálogo es renovable: clave, TTL e invalidación
+  en [QUEUES.md](./docs/QUEUES.md).
+- [x] Documentar monitorización y plan de backup/restore de MariaDB en
+  [OBSERVABILITY.md](./docs/OBSERVABILITY.md) y [RUNBOOK.md](./docs/RUNBOOK.md).
+- [ ] **Ejecutar y repetir** las pruebas de restauración en el entorno del
+  usuario; no se han realizado aquí.
 
-## 3. Make database routing cluster-aware
+## 3. Enrutamiento de base de datos consciente del cluster
 
-- [ ] Stop connecting application nodes directly to `galera1`.
-- [ ] Add a database-aware proxy or managed endpoint for failover and
-  connection routing.
-- [ ] Define read/write routing behavior for the Galera cluster.
-- [ ] Review database connection-pool limits as application replicas scale.
+- [x] Dejar de apuntar la API a `galera1`: `DB_HOST=maxscale-galera` en
+  [`k8s/base/configmap.yaml`](./k8s/base/configmap.yaml).
+- [x] Añadir MaxScale como proxy de base de datos en
+  [`infrastructure/mariadb/cluster/base/maxscale.yaml`](./infrastructure/mariadb/cluster/base/maxscale.yaml).
+- [x] Definir comportamiento de lectura/escritura con el router
+  `readwritesplit` del servicio `rw-router`.
+- [ ] Revisar los límites del pool (`connectionLimit: 10` en
+  [`application/index.js`](./application/index.js)) al aumentar las réplicas
+  del HPA.
 
-## 4. Improve cache behavior
+## 4. Mejorar el comportamiento de la caché
 
-- [ ] Define cache keys and TTLs for each cached query.
-- [ ] Invalidate affected cache entries when catalog data changes.
-- [ ] Add cache-stampede protection so concurrent cache misses do not all query
-  MariaDB.
-- [ ] Keep the cache-clear API scoped to the intended application cache keys.
+- [x] Definir clave `store:products:cheapest` y TTL de 60 s en
+  [QUEUES.md](./docs/QUEUES.md) y `application-config`.
+- [x] Invalidar las claves afectadas con `catalog.changed` en
+  [QUEUES.md](./docs/QUEUES.md).
+- [x] Añadir protección contra estampida: *single-flight* en la API y
+  `catalog.refresh` en el worker.
+- [x] Mantener `/api/cache/clear` limitado a las claves `store:` de la
+  aplicación, con validación del prefijo en
+  [`worker/events.js`](./worker/events.js).
 
-## 5. Add production observability
+## 5. Observabilidad de producción
 
-- [ ] Instrument the presentation, API, and database calls with OpenTelemetry.
-- [ ] Collect logs, metrics, and traces centrally.
-- [ ] Add dashboards and alerts for latency, error rates, resource saturation,
-  database health, and cache hit rate.
-- [ ] Replace the custom trace headers and UI with distributed traces that
-  include timings and cross-service spans.
-- [ ] Review the current trace UI and service wiring in
-  [catalog.js](./web/catalog.js), [index.js](./application/index.js), and
-  [docker-compose.yml](./docker-compose.yml).
+- [x] Instrumentar API, worker y propagación desde Nginx/OpenTelemetry en
+  [OBSERVABILITY.md](./docs/OBSERVABILITY.md) y
+  `application/instrumentation.cjs`, `worker/instrumentation.cjs`.
+- [x] Recoger logs, métricas y trazas de forma central con OTel + LGTM en
+  `infrastructure/observability`.
+- [x] Añadir dashboards y alertas de latencia, errores, saturación, salud de
+  datos y caché en
+  [`grafana.yaml`](./infrastructure/observability/lgtm/grafana.yaml).
+- [ ] Retirar la UI y la cabecera `X-Request-Trace`: se conservan por
+  compatibilidad mientras se completa la UI con trazas del navegador.
+- [x] Revisar el cableado actual en
+  [`web/catalog.js`](./web/catalog.js), [`application/index.js`](./application/index.js)
+  y [`docker-compose.yml`](./docker-compose.yml), documentado en
+  [OBSERVABILITY.md](./docs/OBSERVABILITY.md).
 
-## 6. Tighten security and operations
+## 6. Seguridad y operaciones
 
-- [ ] Create a least-privilege MongoDB application user instead of using the
-  MongoDB root account.
-- [ ] Protect Redis if it is reachable beyond a trusted private network.
-- [ ] Manage secrets outside checked-in environment files.
-- [ ] Add TLS at the public ingress.
-- [ ] Add API authentication and rate limiting where appropriate.
-- [ ] Adopt database migrations.
-- [ ] Document operational and recovery procedures.
+- [x] Crear el usuario MongoDB least-privilege `catalog_mongo` en
+  [`mongodb.yaml`](./infrastructure/mongodb/cluster/base/mongodb.yaml).
+- [x] Proteger Redis con autenticación y NetworkPolicies en
+  [SECURITY.md](./docs/SECURITY.md).
+- [x] Gestionar secretos fuera de `.env` con SOPS/age en
+  [SECRETS.md](./docs/SECRETS.md).
+- [x] Añadir TLS en el ingress público mediante cert-manager en
+  [SECURITY.md](./docs/SECURITY.md).
+- [x] Añadir basic-auth y rate limit en el ingress con Traefik en
+  [`k8s/base/middlewares.yaml`](./k8s/base/middlewares.yaml).
+- [ ] Adoptar migraciones versionadas: `init-db.js` es idempotente, pero aún no
+  hay un sistema de migraciones.
+- [x] Documentar procedimientos operativos y de recuperación en
+  [RUNBOOK.md](./docs/RUNBOOK.md) y [CUTOVER.md](./docs/CUTOVER.md).
+- [ ] Triar las **5 vulnerabilidades moderadas** de `npm audit`; no se afirma
+  que las dependencias estén limpias.
 
-## Suggested implementation order
+## Orden sugerido (estado)
 
-1. Replace the single MongoDB and Redis instances with managed or replicated
-   equivalents.
-2. Add a database-aware MariaDB endpoint.
-3. Move stateless web and API replicas to a multi-node scheduler.
-4. Replace custom traces with distributed tracing.
+1. [x] Imágenes, Terraform y decisión de perfiles —
+   [PROFILES.md](./docs/PROFILES.md), `infra/terraform/envs/{lite,dev,prod}`.
+2. [x] Bootstrap de Flux y sus dependencias — `clusters/{dev,prod}`.
+3. [x] Aplicaciones stateless, datos y proxies — `k8s/base`,
+   `infrastructure/{mariadb,mongodb,redis}`.
+4. [x] CI/CD — `.github/workflows/{ci.yml,release.yml,terraform.yml}` y
+   [SECURITY.md](./docs/SECURITY.md).
+5. [x] Observabilidad antes de colas — [OBSERVABILITY.md](./docs/OBSERVABILITY.md).
+6. [x] RabbitMQ, worker y caché — [QUEUES.md](./docs/QUEUES.md).
+7. [x] Endurecimiento y plan de corte — [SECURITY.md](./docs/SECURITY.md),
+   [CUTOVER.md](./docs/CUTOVER.md); ejecución pendiente en el usuario.
+
+## Estado
+
+Los manifiestos se validan estáticamente con `kubectl kustomize`; su aplicación
+en un clúster real queda pendiente en la máquina del usuario.

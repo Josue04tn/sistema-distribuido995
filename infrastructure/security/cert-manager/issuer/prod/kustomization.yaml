@@ -1,0 +1,22 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+patches:
+  - target:
+      kind: ClusterIssuer
+      name: selfsigned-cluster-issuer
+    patch: |-
+      - op: remove
+        path: /spec/selfSigned
+      - op: add
+        path: /spec/acme
+        value:
+          email: admin@example.com
+          server: https://acme-v02.api.letsencrypt.org/directory
+          privateKeySecretRef:
+            name: letsencrypt-prod
+          solvers:
+            - http01:
+                ingress:
+                  class: traefik

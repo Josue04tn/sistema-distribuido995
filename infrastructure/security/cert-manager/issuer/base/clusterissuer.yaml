@@ -1,0 +1,8 @@
+# Development/6 GB profile: self-signed CA. Replace with ACME in production
+# (see docs/SECRETS.md) without changing the Certificate in k8s/base.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: selfsigned-cluster-issuer
+spec:
+  selfSigned: {}

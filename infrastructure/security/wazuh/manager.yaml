@@ -1,0 +1,166 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: security
+  labels:
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: wazuh-alert-forwarder
+  namespace: security
+data:
+  fluent-bit.conf: |
+    [SERVICE]
+        Flush        5
+        Daemon       Off
+        Log_Level    info
+        Parsers_File /etc/fluent-bit/parsers/parsers.conf
+    [INPUT]
+        Name         tail
+        Path         /var/ossec/logs/alerts/alerts.log
+        Parser       wazuh
+        DB           /tmp/alerts.db
+        Tag          wazuh.alert
+    [INPUT]
+        Name         tail
+        Path         /host/audit.log
+        DB           /tmp/audit.db
+        Tag          k8s.audit
+        Skip_Long_Lines On
+    [FILTER]
+        Name         modify
+        Match        *
+        Add          cluster k3s-dev
+    [OUTPUT]
+        Name         loki
+        Match        *
+        Host         loki.observability
+        Port         3100
+        Labels       job=security
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: wazuh-parsers
+  namespace: security
+data:
+  parsers.conf: |
+    [PARSER]
+        Name        wazuh
+        Format      regex
+        Regex       ^(?<timestamp>\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2}).*?LEVEL:(?<level>\d+).*?(?<message>.*)$
+        Time_Key    timestamp
+        Time_Format %Y/%m/%d %H:%M:%S
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wazuh-manager
+  namespace: security
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: wazuh-manager
+  template:
+    metadata:
+      labels:
+        app: wazuh-manager
+    spec:
+      securityContext:
+        runAsNonRoot: false
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: manager
+          image: wazuh/wazuh-manager:4.14.2
+          ports:
+            - name: agents
+              containerPort: 1514
+            - name: enrollment
+              containerPort: 1515
+          volumeMounts:
+            - name: alerts
+              mountPath: /var/ossec/logs/alerts
+            - name: agent-config
+              mountPath: /var/ossec/etc/shared/default/agent.conf
+              subPath: agent.conf
+              readOnly: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 150m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+        - name: alert-forwarder
+          image: fluent/fluent-bit:4.0.5
+          command:
+            - /fluent-bit/bin/fluent-bit
+            - -c
+            - /etc/fluent-bit/fluent-bit.conf
+          volumeMounts:
+            - name: alerts
+              mountPath: /var/ossec/logs/alerts
+              readOnly: true
+            - name: forwarder-config
+              mountPath: /etc/fluent-bit
+              readOnly: true
+            - name: forwarder-parsers
+              mountPath: /etc/fluent-bit/parsers
+              readOnly: true
+            - name: audit
+              mountPath: /host/audit.log
+              readOnly: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+      volumes:
+        - name: alerts
+          emptyDir: {}
+        - name: agent-config
+          configMap:
+            name: wazuh-agent-config
+        - name: forwarder-config
+          configMap:
+            name: wazuh-alert-forwarder
+        - name: forwarder-parsers
+          configMap:
+            name: wazuh-parsers
+        - name: audit
+          hostPath:
+            path: /var/lib/rancher/k3s/server/logs/audit.log
+            type: FileOrCreate
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: wazuh-manager
+  namespace: security
+spec:
+  selector:
+    app: wazuh-manager
+  ports:
+    - name: agents
+      port: 1514
+      targetPort: agents
+    - name: enrollment
+      port: 1515
+      targetPort: enrollment

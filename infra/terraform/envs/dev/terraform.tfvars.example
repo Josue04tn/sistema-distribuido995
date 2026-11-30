@@ -2,7 +2,7 @@
 libvirt_uri   = "qemu:///system"
 network_cidr  = "10.10.0.0/24"
 node_count    = 3
-memory_gb     = 4
+memory_gb     = 8
 vcpus         = 2
 disk_gb       = 40
 
@@ -22,7 +22,7 @@ download_dir = "/tmp/k3s-images"
 
 kubeconfig_path = "kubeconfig-dev"
 
-# 8 GB RAM hosts: keep replicas low and the UI off.
+# HA profile only: 3 nodes x 8 GB; do not use this on the 6 GB lite machine.
 longhorn_replicas    = 1
 longhorn_ui_enabled  = false
 

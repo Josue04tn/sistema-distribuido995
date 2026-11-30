@@ -1,0 +1,319 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-datasources
+  namespace: observability
+data:
+  datasources.yaml: |
+    apiVersion: 1
+    datasources:
+      - uid: mimir
+        name: Mimir
+        type: prometheus
+        access: proxy
+        url: http://mimir:9009/prometheus
+        isDefault: true
+      - uid: loki
+        name: Loki
+        type: loki
+        access: proxy
+        url: http://loki:3100
+      - uid: tempo
+        name: Tempo
+        type: tempo
+        access: proxy
+        url: http://tempo:3200
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboards-provider
+  namespace: observability
+data:
+  providers.yaml: |
+    apiVersion: 1
+    providers:
+      - name: Store
+        orgId: 1
+        folder: Store
+        type: file
+        disableDeletion: false
+        updateIntervalSeconds: 30
+        options:
+          path: /var/lib/grafana/dashboards
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboards
+  namespace: observability
+data:
+  store-overview.json: |
+    {
+      "uid": "store-overview",
+      "title": "Store catalog - RED, cache and queues",
+      "tags": ["store", "slo"],
+      "timezone": "utc",
+      "schemaVersion": 39,
+      "refresh": "30s",
+      "panels": [
+        {
+          "id": 1,
+          "type": "timeseries",
+          "title": "API request rate",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+          "targets": [{"expr": "sum(rate(http_server_request_duration_seconds_count{service_name=\"store-catalog-api\"}[5m]))", "refId": "A"}]
+        },
+        {
+          "id": 2,
+          "type": "stat",
+          "title": "API 5xx ratio",
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+          "targets": [{"expr": "sum(rate(http_server_request_duration_seconds_count{service_name=\"store-catalog-api\",http_response_status_code=~\"5..\"}[5m])) / clamp_min(sum(rate(http_server_request_duration_seconds_count{service_name=\"store-catalog-api\"}[5m])), 0.001)", "refId": "A"}],
+          "fieldConfig": {"defaults": {"unit": "percentunit"}}
+        },
+        {
+          "id": 3,
+          "type": "timeseries",
+          "title": "API p95 latency (seconds)",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+          "targets": [{"expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{service_name=\"store-catalog-api\"}[5m])))", "refId": "A"}]
+        },
+        {
+          "id": 4,
+          "type": "timeseries",
+          "title": "RabbitMQ queue depth",
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+          "targets": [{"expr": "sum by (queue) (rabbitmq_queue_messages{queue=~\"reviews.created|catalog.changed|catalog.refresh\"})", "refId": "A"}]
+        },
+        {
+          "id": 5,
+          "type": "stat",
+          "title": "Dead-letter queue messages",
+          "gridPos": {"h": 6, "w": 24, "x": 0, "y": 16},
+          "targets": [{"expr": "sum(rabbitmq_queue_messages{queue=~\".*dlq\"})", "refId": "A"}]
+        }
+      ]
+    }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-alerting
+  namespace: observability
+data:
+  alerts.yaml: |
+    apiVersion: 1
+    groups:
+      - orgId: 1
+        name: store-slo
+        folder: Store
+        interval: 1m
+        rules:
+          - uid: api-5xx
+            title: API 5xx ratio above 5 percent
+            condition: C
+            for: 5m
+            annotations:
+              summary: API error budget burning (SLO p95/availability)
+            data:
+              - refId: A
+                relativeTimeRange: {from: 300, to: 0}
+                datasourceUid: mimir
+                model:
+                  expr: sum(rate(http_server_request_duration_seconds_count{service_name="store-catalog-api",http_response_status_code=~"5.."}[5m])) / clamp_min(sum(rate(http_server_request_duration_seconds_count{service_name="store-catalog-api"}[5m])), 0.001)
+                  instant: true
+                  refId: A
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  type: classic
+                  refId: C
+                  expression: A
+                  conditions:
+                    - type: query
+                      evaluator: {type: gt, params: [0.05]}
+                      operator: {type: and}
+                      reducer: {type: last}
+                      query: {params: []}
+          - uid: dlq-messages
+            title: Dead-letter queue has messages
+            condition: C
+            for: 5m
+            annotations:
+              summary: Review or catalog events failed after all retries
+            data:
+              - refId: A
+                relativeTimeRange: {from: 300, to: 0}
+                datasourceUid: mimir
+                model:
+                  expr: sum(rabbitmq_queue_messages{queue=~".*dlq"})
+                  instant: true
+                  refId: A
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  type: classic
+                  refId: C
+                  expression: A
+                  conditions:
+                    - type: query
+                      evaluator: {type: gt, params: [0]}
+                      operator: {type: and}
+                      reducer: {type: last}
+                      query: {params: []}
+          - uid: queue-backlog
+            title: Review queue backlog above 100 messages
+            condition: C
+            for: 10m
+            annotations:
+              summary: Workers are not keeping up with reviews.created
+            data:
+              - refId: A
+                relativeTimeRange: {from: 300, to: 0}
+                datasourceUid: mimir
+                model:
+                  expr: sum(rabbitmq_queue_messages{queue="reviews.created"})
+                  instant: true
+                  refId: A
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  type: classic
+                  refId: C
+                  expression: A
+                  conditions:
+                    - type: query
+                      evaluator: {type: gt, params: [100]}
+                      operator: {type: and}
+                      reducer: {type: last}
+                      query: {params: []}
+          - uid: wazuh-critical
+            title: Wazuh critical alerts detected
+            condition: C
+            for: 2m
+            annotations:
+              summary: Host or container security event requires investigation
+            data:
+              - refId: A
+                relativeTimeRange: {from: 300, to: 0}
+                datasourceUid: loki
+                model:
+                  expr: sum(count_over_time({job="security"} |= "LEVEL:12" [5m]))
+                  instant: true
+                  refId: A
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  type: classic
+                  refId: C
+                  expression: A
+                  conditions:
+                    - type: query
+                      evaluator: {type: gt, params: [0]}
+                      operator: {type: and}
+                      reducer: {type: last}
+                      query: {params: []}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+  namespace: observability
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: grafana
+  template:
+    metadata:
+      labels:
+        app: grafana
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 472
+        fsGroup: 472
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: grafana
+          image: grafana/grafana:11.6.0
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            - name: GF_SECURITY_ADMIN_USER
+              valueFrom:
+                secretKeyRef:
+                  name: grafana-admin
+                  key: admin-user
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: grafana-admin
+                  key: admin-password
+            - name: GF_USERS_ALLOW_SIGN_UP
+              value: "false"
+            - name: GF_AUTH_ANONYMOUS_ENABLED
+              value: "false"
+          volumeMounts:
+            - name: datasources
+              mountPath: /etc/grafana/provisioning/datasources
+              readOnly: true
+            - name: dashboards-provider
+              mountPath: /etc/grafana/provisioning/dashboards
+              readOnly: true
+            - name: dashboards
+              mountPath: /var/lib/grafana/dashboards
+              readOnly: true
+            - name: alerting
+              mountPath: /etc/grafana/provisioning/alerting
+              readOnly: true
+            - name: data
+              mountPath: /var/lib/grafana
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 15
+      volumes:
+        - name: datasources
+          configMap:
+            name: grafana-datasources
+        - name: dashboards-provider
+          configMap:
+            name: grafana-dashboards-provider
+        - name: dashboards
+          configMap:
+            name: grafana-dashboards
+        - name: alerting
+          configMap:
+            name: grafana-alerting
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+  namespace: observability
+spec:
+  selector:
+    app: grafana
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http

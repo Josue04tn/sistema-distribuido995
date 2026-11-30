@@ -1,0 +1,32 @@
+apiVersion: rabbitmq.com/v1beta1
+kind: RabbitmqCluster
+metadata:
+  name: catalog-rabbitmq
+  namespace: store-catalog
+spec:
+  # Lite profile: one broker with quorum queues. HA overlay sets replicas to 3.
+  replicas: 1
+
+  persistence:
+    storage: 1Gi
+    storageClassName: local-path
+
+  rabbitmq:
+    additionalPlugins:
+      - rabbitmq_management
+      - rabbitmq_prometheus
+    additionalConfig: |
+      queue_master_locator = min-masters
+      disk_free_limit.absolute = 200MB
+
+  podMetadata:
+    labels:
+      platform/data: "true"
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 192Mi
+    limits:
+      cpu: 400m
+      memory: 256Mi

@@ -1,0 +1,37 @@
+# Distributed to agents by the manager via the shared agent.conf mechanism.
+# Covers the Phase 7 FIM/rootcheck/vulnerability and audit-log requirements
+# without adding an OpenSearch indexer to the 6 GB lite profile.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: wazuh-agent-config
+  namespace: security
+data:
+  agent.conf: |
+    <agent_config>
+      <syscheck>
+        <disabled>no</disabled>
+        <frequency>3600</frequency>
+        <scan_on_start>yes</scan_on_start>
+        <alert_new_files>yes</alert_new_files>
+        <directories check_all="yes" realtime="yes">/etc,/usr/bin,/usr/sbin</directories>
+        <directories check_all="yes">/var/ossec/etc</directories>
+        <ignore>/etc/mtab</ignore>
+        <ignore>/etc/hosts</ignore>
+        <ignore>/var/lib/docker/overlay2</ignore>
+      </syscheck>
+      <rootcheck>
+        <disabled>no</disabled>
+        <frequency>14400</frequency>
+        <scan_on_start>yes</scan_on_start>
+      </rootcheck>
+      <wodle name="vulnerability-detector">
+        <disabled>no</disabled>
+        <interval>1h</interval>
+        <run_on_start>yes</run_on_start>
+      </wodle>
+      <localfile>
+        <log_format>json</log_format>
+        <location>/var/log/kubernetes/audit.log</location>
+      </localfile>
+    </agent_config>

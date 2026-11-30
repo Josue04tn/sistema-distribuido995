@@ -2,8 +2,10 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: application
+  labels:
+    app.kubernetes.io/part-of: store-catalog
 spec:
-  replicas: 0
+  replicas: 1
   selector:
     matchLabels:
       app: application
@@ -11,13 +13,17 @@ spec:
     metadata:
       labels:
         app: application
+        app.kubernetes.io/part-of: store-catalog
     spec:
       automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
       imagePullSecrets:
         - name: ghcr-secret
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
         seccompProfile:
           type: RuntimeDefault
       topologySpreadConstraints:
@@ -29,7 +35,8 @@ spec:
               app: application
       containers:
         - name: api
-          image: ghcr.io/josue04tn/store-catalog-api@sha256:3061ef961c544f4fe3d2540dd6298e1df460538b58d00ede12180cbca4876a1a
+          # {"$imagepolicy": "flux-system:store-api"}
+          image: ghcr.io/josue04tn/store-catalog-api:1.1.0
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -39,17 +46,57 @@ spec:
                 name: application-config
             - secretRef:
                 name: application-secrets
+          env:
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: mariadb-app-credentials
+                  key: username
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mariadb-app-credentials
+                  key: password
+            - name: MONGO_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: catalog-mongo-credentials
+                  key: password
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: catalog-redis-auth
+                  key: redis-password
+            - name: REDIS_SENTINEL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: catalog-redis-auth
+                  key: sentinel-password
+            - name: RABBITMQ_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: catalog-rabbitmq-default-user
+                  key: username
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: catalog-rabbitmq-default-user
+                  key: password
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop:
                 - ALL
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           resources:
             requests:
               cpu: 100m
               memory: 128Mi
             limits:
-              cpu: 400m
+              cpu: 300m
               memory: 256Mi
           startupProbe:
             httpGet:
@@ -67,4 +114,7 @@ spec:
             httpGet:
               path: /healthz
               port: http
-            periodSeconds: 10
+            periodSeconds: 15
+      volumes:
+        - name: tmp
+          emptyDir: {}

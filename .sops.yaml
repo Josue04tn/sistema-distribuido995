@@ -1,0 +1,7 @@
+# SOPS/age configuration template. Replace the recipient below with your own
+# public key (`age-keygen -y key.txt`) before encrypting any secret.
+# The private age key must stay outside Git (already ignored by .gitignore).
+creation_rules:
+  - path_regex: .*\.enc\.ya?ml$
+    age: age1REPLACE_WITH_YOUR_PUBLIC_KEY
+    encrypted_regex: ^(data|stringData)$

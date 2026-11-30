@@ -76,7 +76,7 @@ Detalles en [PROFILES.md](./docs/PROFILES.md).
 | `infrastructure/{namespace,mariadb,mongodb,redis,rabbitmq,observability,security}` | Infraestructura de clúster: operadores, datos, colas, telemetría y seguridad |
 | `clusters/{nano,dev,prod}` | Entrypoints de Flux, image automation y notificaciones |
 | `application`, `worker`, `web` | API, consumidor de colas y frontend, con arranque OpenTelemetry |
-| `infra/terraform/envs/{nano,nano-flux,lite,lite-flux,dev,prod}` | Entornos Terraform para los perfiles |
+| `infra/terraform/envs/{nano,nano-flux,lite,lite-flux,dev,dev-flux,prod}` | Entornos Terraform para los perfiles |
 | `.github/workflows/{ci.yml,release.yml,terraform.yml}` | CI/CD: pruebas/escaneo, publicación firmada y Terraform |
 | `scripts/`, `nagios/` | Validación, arranque lite, backup/restore, caos y checks externos |
 | `docs/` | Runbooks y guías de la migración |

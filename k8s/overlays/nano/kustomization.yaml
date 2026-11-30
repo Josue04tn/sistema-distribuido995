@@ -1,17 +1,86 @@
 # 4 GB nano profile: single-node K3s/k3d, no TLS issuer, no HPA/PDB controllers.
-# This overlay reuses the hardened base and only removes/parches what does not
-# make sense on a memory-constrained single node.
+# This overlay reuses the hardened base and removes/parches what cannot work
+# without cert-manager or with a single node.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: store-catalog
 resources:
   - ../../base
+  - otel-external-service.yaml
 patches:
-  # cert-manager is suspended in nano: serve plain HTTP through Traefik.
-  - path: ingress-nano.yaml
+  # cert-manager is suspended in nano, so the Certificate CRD does not exist.
+  - target:
+      kind: Certificate
+      name: store-catalog-tls
+    patch: |
+      apiVersion: cert-manager.io/v1
+      kind: Certificate
+      metadata:
+        name: store-catalog-tls
+      $patch: delete
+  # Plain HTTP through Traefik; no issuer annotation and no auth middleware.
+  - target:
+      kind: Ingress
+      name: store-catalog
+    patch: |-
+      - op: remove
+        path: /metadata/annotations/cert-manager.io~1cluster-issuer
+      - op: remove
+        path: /metadata/annotations/traefik.ingress.kubernetes.io~1router.middlewares
+      - op: replace
+        path: /metadata/annotations/traefik.ingress.kubernetes.io~1router.entrypoints
+        value: web
+      - op: replace
+        path: /spec/tls
+        value: []
+  # OTLP backend lives in the observability namespace: use an ExternalName alias.
+  - target:
+      kind: Ingress
+      name: store-catalog-otlp
+    patch: |-
+      - op: remove
+        path: /metadata/annotations/cert-manager.io~1cluster-issuer
+      - op: replace
+        path: /metadata/annotations/traefik.ingress.kubernetes.io~1router.entrypoints
+        value: web
+      - op: replace
+        path: /metadata/annotations/traefik.ingress.kubernetes.io~1router.middlewares
+        value: store-catalog-store-otlp-strip@kubernetescrd
+      - op: replace
+        path: /spec/tls
+        value: []
+      - op: replace
+        path: /spec/rules/0/http/paths/0/backend/service/name
+        value: otel-collector-external
   # Basic-auth secret and rate-limit middlewares are HA/hardened-profile only.
-  - path: middlewares-nano.yaml
-  # HPA and PDB need controller loops that add pressure on 4 GB; 1 replica is fixed.
+  - target:
+      kind: Middleware
+      name: store-auth
+    patch: |
+      apiVersion: traefik.io/v1alpha1
+      kind: Middleware
+      metadata:
+        name: store-auth
+      $patch: delete
+  - target:
+      kind: Middleware
+      name: store-ratelimit
+    patch: |
+      apiVersion: traefik.io/v1alpha1
+      kind: Middleware
+      metadata:
+        name: store-ratelimit
+      $patch: delete
+  - target:
+      kind: Middleware
+      name: store-otlp-ratelimit
+    patch: |
+      apiVersion: traefik.io/v1alpha1
+      kind: Middleware
+      metadata:
+        name: store-otlp-ratelimit
+      $patch: delete
+  # HPA/PDB controller loops add pressure on 4 GB; 1 replica is fixed.
   - target:
       kind: HorizontalPodAutoscaler
       name: web

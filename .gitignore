@@ -46,6 +46,7 @@ backend.hcl
 local-backend.env
 kubeconfig
 kubeconfig-*
+.kube/
 *.tfplan
 tfplan*
 crash.log

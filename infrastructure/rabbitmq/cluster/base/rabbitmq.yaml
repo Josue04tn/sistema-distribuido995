@@ -13,6 +13,9 @@ spec:
 
   rabbitmq:
     additionalPlugins:
+      # management is required by the topology Job and backup/restore scripts
+      # (HTTP API on :15672); prometheus is scraped by the OTel collector.
+      - rabbitmq_management
       - rabbitmq_prometheus
     additionalConfig: |
       queue_master_locator = min-masters

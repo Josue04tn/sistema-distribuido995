@@ -168,12 +168,20 @@ if [ "$have_flux" -eq 1 ]; then
   else
     printf 'WARN: flux is installed but CONFIRM_FLUX_BOOTSTRAP is not "yes"; skipping the GitHub write.\n' >&2
     printf 'WARN: to enable it, run: CONFIRM_FLUX_BOOTSTRAP=yes %s\n' "$0" >&2
-    printf 'INFO: using local fallback bootstrap instead.\n'
-    kubectl apply -k clusters/nano
   fi
 else
-  printf 'WARN: flux is not installed; using local fallback bootstrap.\n' >&2
-  kubectl apply -k clusters/nano
+  printf 'WARN: flux is not installed; install it before deploying the platform.\n' >&2
+fi
+
+if ! kubectl -n flux-system get deploy/source-controller >/dev/null 2>&1; then
+  printf 'WARN: Flux controllers are not installed. "clusters/nano" only contains\n' >&2
+  printf '      Flux Kustomization CRs, so applying it without controllers creates no\n' >&2
+  printf '      workloads. Install Flux (flux install or flux bootstrap) first.\n' >&2
+  printf '      A minimal local fallback is available with:\n' >&2
+  printf '        kubectl apply -k infrastructure/namespace\n' >&2
+  printf '        kubectl apply -k k8s/overlays/nano\n' >&2
+else
+  printf 'INFO: Flux controllers detected; platform will be reconciled from clusters/nano.\n'
 fi
 
 printf '\nValidation commands (run manually):\n'

@@ -22,7 +22,10 @@ Wazuh, kube-bench, TLS y Kyverno se suspend explícitamente para caber en 4 GB.
 
 Los flujos consolidados son `.github/workflows/{ci.yml,release.yml,terraform.yml}`:
 validan manifiestos y Terraform en PR, publican y firman imágenes desde `main`,
-y verifican la firma keyless antes de admitir la imagen en `store-catalog`.
+y generan SBOM/SBOM attestation con cosign. La **verificación en admisión** de la
+firma solo está activa en el perfil `ha` (Kyverno `verifyImages`); en `nano` y
+`lite` Kyverno está suspendido, por lo que la firma se comprueba de forma
+manual con `cosign verify` antes de promocionar una imagen.
 
 ## Verificaciones
 

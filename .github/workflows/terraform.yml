@@ -43,7 +43,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for dir in infra/terraform/bootstrap infra/terraform/envs/lite infra/terraform/envs/lite-flux infra/terraform/envs/dev infra/terraform/envs/dev-flux infra/terraform/envs/prod; do
+          for dir in infra/terraform/bootstrap infra/terraform/envs/nano infra/terraform/envs/nano-flux infra/terraform/envs/lite infra/terraform/envs/lite-flux infra/terraform/envs/dev infra/terraform/envs/dev-flux infra/terraform/envs/prod; do
             echo "Validating $dir"
             terraform -chdir="$dir" init -backend=false -input=false
             terraform -chdir="$dir" validate -no-color
@@ -120,28 +120,22 @@ jobs:
               body: `### Terraform plan (lite)\n${body}`,
             });
 
-  apply:
-    name: Apply dev (manual approval)
+  plan-default:
+    name: Plan nano (informational)
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     needs: validate
-    environment: terraform-dev
     steps:
       - uses: actions/checkout@v4
 
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: 1.9.8
+          wrapper: false
 
-      - name: Optional cloud OIDC
-        if: vars.AWS_ROLE_TO_ASSUME != ''
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: ${{ vars.AWS_ROLE_TO_ASSUME }}
-          aws-region: ${{ vars.AWS_REGION }}
-
-      - name: Apply lite environment
-        working-directory: infra/terraform/envs/lite
+      # Clusters are created on the user's own machine; CI must never apply.
+      - name: Init and plan nano
+        working-directory: infra/terraform/envs/nano
         run: |
-          terraform init -input=false
-          terraform apply -auto-approve -input=false
+          terraform init -backend=false -input=false
+          terraform plan -no-color -input=false

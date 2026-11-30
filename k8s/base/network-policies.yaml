@@ -22,6 +22,15 @@ spec:
     - Ingress
     - Egress
   ingress:
+    # Node/kubelet HTTP probes (node and pod CIDRs in K3s/k3d).
+    - from:
+        - ipBlock:
+            cidr: 10.42.0.0/16
+        - ipBlock:
+            cidr: 172.16.0.0/12
+      ports:
+        - protocol: TCP
+          port: 8080
     - from:
         - namespaceSelector:
             matchLabels:
@@ -72,6 +81,15 @@ spec:
     - Ingress
     - Egress
   ingress:
+    # Node/kubelet HTTP probes (node and pod CIDRs in K3s/k3d).
+    - from:
+        - ipBlock:
+            cidr: 10.42.0.0/16
+        - ipBlock:
+            cidr: 172.16.0.0/12
+      ports:
+        - protocol: TCP
+          port: 8080
     - from:
         - podSelector:
             matchLabels:

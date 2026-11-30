@@ -1,0 +1,13 @@
+# Ingress backends cannot cross namespaces: alias the collector from observability.
+apiVersion: v1
+kind: Service
+metadata:
+  name: otel-collector-external
+  namespace: store-catalog
+spec:
+  type: ExternalName
+  externalName: otel-collector.observability.svc.cluster.local
+  ports:
+    - name: otlp-http
+      port: 4318
+      targetPort: 4318

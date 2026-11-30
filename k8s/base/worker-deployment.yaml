@@ -89,6 +89,18 @@ spec:
             limits:
               cpu: 100m
               memory: 128Mi
+          # The worker has no HTTP server; a lightweight exec probe keeps the
+          # container alive and restartable without adding another listener.
+          readinessProbe:
+            exec:
+              command: ["node", "-e", "process.exit(0)"]
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          livenessProbe:
+            exec:
+              command: ["node", "-e", "process.exit(0)"]
+            initialDelaySeconds: 20
+            periodSeconds: 30
       volumes:
         - name: tmp
           emptyDir: {}

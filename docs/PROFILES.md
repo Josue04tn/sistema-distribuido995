@@ -13,16 +13,16 @@ destino de la migración. El perfil **por defecto es `nano` (4 GB de RAM)**.
 | Overlay | [`k8s/overlays/nano`](../k8s/overlays/nano) | [`k8s/overlays/dev`](../k8s/overlays/dev) | [`k8s/overlays/prod`](../k8s/overlays/prod) |
 | Entrada Flux | [`clusters/nano`](../clusters/nano) | [`clusters/dev`](../clusters/dev) | [`clusters/prod`](../clusters/prod) |
 | Terraform | `infra/terraform/envs/nano` | `infra/terraform/envs/lite` | `infra/terraform/envs/{dev,prod}` |
-| MariaDB | 1 réplica Galera + MaxScale | 3 réplicas Galera + MaxScale |
-| MongoDB | 1 miembro replica set | 3 miembros replica set |
-| Redis | 1 nodo de datos + **3 votantes Sentinel pequeños** | 3 nodos de datos + Sentinel |
-| RabbitMQ | 1 broker, colas quorum | 3 brokers, colas quorum |
-| web / API / worker | 1 réplica cada uno | réplicas superiores con HPA/PDB |
-| Almacenamiento | `local-path`; **sin Longhorn** | Longhorn (replicado) |
-| Red / VIP | Traefik incluido en K3s; **MetalLB suspendido** | MetalLB con L2Advertisement |
-| TLS | cert-manager con **issuer self-signed** | cert-manager con **issuer ACME** |
+| MariaDB | 1 réplica Galera + MaxScale (32 M buffer pool) | 1 réplica Galera + MaxScale | 3 réplicas Galera + MaxScale |
+| MongoDB | 1 miembro replica set, caché 0.12 GB | 1 miembro replica set | 3 miembros replica set |
+| Redis | 1 nodo de datos + **3 votantes Sentinel pequeños** | 1 nodo de datos + Sentinel | 3 nodos de datos + Sentinel |
+| RabbitMQ | 1 broker, colas quorum, plugins management + prometheus | 1 broker, colas quorum | 3 brokers, colas quorum |
+| web / API / worker | 1 réplica fija, sin HPA/PDB | 1 réplica con HPA/PDB | réplicas superiores con HPA/PDB |
+| Almacenamiento | `local-path`; **sin Longhorn** | `local-path`; sin Longhorn | Longhorn (replicado) |
+| Red / VIP | Traefik incluido en K3s; **MetalLB suspendido** | Traefik; MetalLB suspendido | MetalLB con L2Advertisement |
+| TLS | **HTTP plano**, cert-manager suspendido | cert-manager con **issuer self-signed** | cert-manager con **issuer ACME** |
 | Seguridad | **Wazuh, cert-manager TLS y Kyverno suspendidos**; PSA y NetworkPolicies activos | Wazuh manager + agente; **Kyverno suspendido** | Kyverno con verificación cosign |
-| Observabilidad | **Solo OTel collector** (traces a stdout); LGTM suspendido | OTel collector + Loki/Tempo/Mimir/Grafana | Igual, con más recursos |
+| Observabilidad | **Solo OTel collector** (señales a stdout vía exporter `debug`); LGTM suspendido | OTel collector + Loki/Tempo/Mimir/Grafana | Igual, con más recursos |
 
 En `nano` se suspend explícitamente: MetalLB, cert-manager (el ingress sirve
 HTTP plano), LGTM, Wazuh y Kyverno. OTel Collector permanece activo para que el
